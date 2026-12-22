@@ -2,6 +2,7 @@
 function chassis(){
  let forward=0,side=0,spin=0,steer=0
  return function advance(dt,gas,input,lock,winter,angle,move,depth=0){
+ let impact=0
  const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
  for(let j=0;j<n;j++){
  const v=Math.hypot(forward,side),grip=winter?.92:1.28
@@ -20,9 +21,20 @@ function chassis(){
  if(lock)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*6.5)
  forward=Math.min(36,Math.max(-10,f))
  const dx=h*(Math.cos(angle)*side-Math.sin(angle)*forward),dz=h*(-Math.sin(angle)*side-Math.cos(angle)*forward)
- if(!move(dx,dz)){forward*=-.18;side*=-.15;spin*=.3;break}
+ const hit=move(dx,dz,angle,angle-da)
+ if(hit!==true){
+ angle-=da
+ const nx=hit.nx,nz=hit.nz
+ const vx=dx/h,vz=dz/h,vn=Math.min(0,nx*vx+nz*vz)
+ impact=Math.max(impact,-vn)
+ const bounce=vn< -2?.16:0,loss=1-Math.min(.28,Math.abs(vn)*.021)
+ const tx=(vx-vn*nx)*loss-vn*nx*bounce,tz=(vz-vn*nz)*loss-vn*nz*bounce
+ forward=-Math.sin(angle)*tx-Math.cos(angle)*tz
+ side=Math.cos(angle)*tx-Math.sin(angle)*tz
+ spin*=.23
  }
- return {angle,steer,forward,speed:Math.hypot(forward,side),side,slip:Math.atan2(side,Math.abs(forward)+1),spin}
+ }
+ return {impact,angle,steer,forward,speed:Math.hypot(forward,side),side,slip:Math.atan2(side,Math.abs(forward)+1),spin}
  }
 }
 function tireFX(T,scene){

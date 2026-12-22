@@ -9,7 +9,7 @@ for(let x of crossings)box(x,-.05,-124,16,.12,124,street)
 box(-298,-.049,northRoad,104,.12,16,street)
 let roads=[north,south],links=[-642,-471,-344,-145]
 for(let x of links)roads.push(box(x,-.045,-26,15,.12,72,street))
-let components=[],trunks=[],banks=[],leaves=[]
+const shops=storefronts(T,scene);let components=[],trunks=[],banks=[],leaves=[]
 function part(x,y,z,w,h,d,color,angle=0){let obj=new T.Object3D();obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.z=angle;obj.updateMatrix();components.push([obj.matrix,color])}
 function instances(items,geo,mat){
 let mesh=new T.InstancedMesh(geo,mat,items.length)
@@ -29,7 +29,7 @@ for(let s of [-1,1]){
  part(x,h+1,z+s*8,21.8,1.8,15.8,0x4c5860)
  for(let j=-3;j<=3;j++){
  let a=x+j*3
- part(a,2,z-s*.08,2.66,3.55,.18,0x253642)
+ shops.add(a,z-s*.206,s<0?0:Math.PI);part(a,2,z-s*.08,2.66,3.55,.18,0x253642)
  part(a,3.75,z-s*.36,2.9,.26,.88,0x43443d)
  for(let y=5.9;y<h-1;y+=3.15){
  part(a,y,z-s*.12,1.68,2.4,.28,0xeee2ca)
@@ -46,7 +46,7 @@ for(let x of crossings)for(let sign of [-1,1])for(let i=0;i<5;i++){
  for(let y of [4,h-.6,h])part(w,y,z,.8,.39,21.7,0xf2e5cf)
  for(let j=-3;j<=3;j++){
  let b=z+3*j
- part(w-sign*.12,2,b,.29,3.8,2.77,0x293f4c)
+ shops.add(w-sign*.31,b,-sign*Math.PI/2);part(w-sign*.12,2,b,.29,3.8,2.77,0x293f4c)
  for(let y=6;y<h-1;y+=3.1){
  part(w-sign*.12,y,b,.32,2.2,1.8,0xe9dbc5)
  part(w-sign*.31,y,b,.12,1.98,1.54,rand()<.13?0xe8c290:0x374756)
@@ -86,7 +86,7 @@ for(let z of [-47,-34,-16,-3])for(let x=-627;x<-156;x+=12){
 }
 for(let z of [-54,2])for(let x=-640;x<-125;x+=3)if(!near(x))banks.push([new T.Matrix4().makeScale(2.6,.18+rand()*.31,.95).setPosition(x,0,z),0xe1e9ef])
 let piles=instances(banks,new T.SphereGeometry(1,10,6),material(0xffffff)),crowns=instances(leaves,new T.IcosahedronGeometry(1,1),material(0xffffff))
-instances(components,new T.BoxGeometry(),material(0xffffff))
+shops.finish();instances(components,new T.BoxGeometry(),material(0xffffff))
 for(let z of [-43,-25,-7])box(-393,.002,z,471,.009,4,0xafa599)
 const grooves=new Uint8Array(4096*2),tracks=new T.DataTexture(grooves,4096,2,T.RedFormat)
 tracks.magFilter=T.LinearFilter;tracks.needsUpdate=true
@@ -114,7 +114,9 @@ return {compress(car){
  for(let j=-3;j<=3;j++)grooves[i+j]=Math.max(grooves[i+j],255-60*Math.abs(j))
  tracks.needsUpdate=true
  }},season(n){grooves.fill(0);tracks.needsUpdate=true;plaza.material=park.material=n?grass:snow;piles.visible=!n;crowns.visible=!!n;crowns.material.color.setHex(n===3?0xff8627:0xffffff)},
-blocked(x,z,r){if(z< -69+r)return !(crossings.some(a=>Math.abs(x-a)<10-r)&&z> -196+r||Math.abs(z-northRoad)<10-r&&x> -352+r&&x< -244-r);return x< -659+r||z< -69+r||z>19-r||trunks.some(([a,b])=>Math.abs(x-a)<r+.22&&Math.abs(z-b)<r+.22)},
+trees:trunks,blocked(x,z,r){return this.outside(x,z,r)||trunks.some(([a,b])=>Math.abs(x-a)<r+.22&&Math.abs(z-b)<r+.22)},
+outside(x,z,r=0){if(z< -69+r)return !(crossings.some(a=>Math.abs(x-a)<10-r)&&z> -196+r||Math.abs(z-northRoad)<10-r&&x> -352+r&&x< -244-r);return x< -659+r||z< -69+r||z>19-r},
 depth(x,z){if(z< -55||z>3&&x<-125||near(x)&&x< -125)return 0
 return Math.abs(z+54)<1.2||x< -125&&Math.abs(z-2)<1.2?1:x< -125?.62:.32}}
 }
+

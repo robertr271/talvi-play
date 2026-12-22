@@ -56,7 +56,20 @@ onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix
 onresize()
 scene.background=new T.Color(0xffdfbe)
 scene.fog=new T.FogExp2(0xc8d3df,.007)
-const sky=new T.Mesh(new T.SphereGeometry(480,48,32),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;void main(){vec3 v=normalize(d);float l=max(dot(v,normalize(vec3(-1.,.46,.60))),0.);gl_FragColor=vec4(mix(vec3(1.18,1.21,1.31),vec3(.09,.24,.48),smoothstep(.0,.56,v.y))+vec3(1.,.52,.17)*(pow(l,38.)*2.+pow(l,2400.)*15.),1.);}`}))
+const sky=new T.Mesh(new T.SphereGeometry(480,48,32),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',uniforms:{clock:uniforms.time},fragmentShader:`varying vec3 d;
+uniform float clock;
+float seed(vec2 x){return fract(sin(dot(mod(x,1024.),vec2(12.9898,78.233)))*43758.54);}
+float clouds(vec2 p){
+ vec2 a=floor(p),b=smoothstep(vec2(0.),vec2(1.),fract(p));
+ return mix(mix(seed(a),seed(a+vec2(1,0)),b.x),mix(seed(a+vec2(0,1)),seed(a+1.),b.x),b.y);
+}
+void main(){vec3 v=normalize(d);float l=max(dot(v,normalize(vec3(-1.,.46,.60))),0.);gl_FragColor=vec4(mix(vec3(1.18,1.21,1.31),vec3(.09,.24,.48),smoothstep(.0,.56,v.y))+vec3(1.,.52,.17)*(pow(l,38.)*2.+pow(l,2400.)*15.),1.);
+ if(v.y>.015){
+ vec2 p=v.xz*1.35/(v.y+.04)+clock*.005;
+ float haze=.52*clouds(p)+.26*clouds(p*2.15)+.15*clouds(p*4.9)+.07*clouds(p*11.);
+ vec3 col=mix(vec3(1.48,1.4,1.32),vec3(.39,.46,.54),smoothstep(.42,.9,haze));
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,col+vec3(1.,.75,.4)*pow(l,32.),smoothstep(.29,.72,haze)*smoothstep(.02,.2,v.y)*.87);
+ }}`}))
 scene.add(sky)
 const env=new T.Scene();env.add(sky.clone());scene.environment=new T.PMREMGenerator(renderer).fromScene(env).texture
 const sun=new T.DirectionalLight(0xffbc78,5),ambient=new T.HemisphereLight(0xc3daff,0xd1a588,.38)
@@ -76,6 +89,8 @@ function instructions(hidden){
 }
 guide.onclick=()=>instructions(!help.hidden)
 try{instructions(localStorage.getItem('guideHidden')==='true')}catch{}
+const resolveMove=trafficContact(cars,coast,espa)
+let shock=0,rollBody=0,nose=0,lastCrash=-1
 const probe=new T.WebGLCubeRenderTarget(128,{type:rt.texture.type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 const reflect=new T.CubeCamera(.2,410,probe)
 reflect.position.set(0,2,-46)
@@ -89,14 +104,23 @@ const fx=tireFX(T,scene)
 let drive,lag=0,ride,yaw,pitch,speed,turn,step=0,first=false,month=0
 function enter(o){
 if(o===jet&&!month)return
-if(ride)ride.visible=true
-drive=chassis();lag=0;ride=o;street.hidden=!ride||ride===jet;speed=turn=yaw=0;pitch=-.045;first=false
+if(ride){ride.visible=true;ride.userData.brakes?.(false)}
+rollBody=nose=shock=0;drive=chassis();lag=0;ride=o;street.hidden=!ride||ride===jet;speed=turn=yaw=0;pitch=-.045;first=false
 if(!o)pos.set(-2,0,-41)
 garage.value=''
 }
 function park(o,i){
 o.traverse(m=>{if(m.material?.metalness>.45){m.material.envMap=probe.texture;m.material.envMapIntensity=1.1}})
-fx.contact(o);cars[i]=o;o.position.set(-5+i*4.4-(i>=6?44:0),.04,-48);o.userData.label=names[i];scene.add(o)
+let size=new T.Box3().setFromObject(o).getSize(new T.Vector3())
+o.userData.bounds={width:clamp(size.x*.46,.85,1.08),length:clamp(size.z*.49,2,2.58)}
+const lamps=[]
+ o.traverse(m=>{
+ let mat=m.material
+ if(mat&&(mat.emissive?.getHex()===0x730313||mat.color?.getHex()===0xe32538)){
+ m.material=mat.clone();lamps.push(m.material)
+ }})
+ o.userData.brakes=on=>{for(let m of lamps)if(m.emissive)m.emissiveIntensity=on?6:.42;else m.color.setRGB(on?3:.58,on?.045:.012,.025)}
+ fx.contact(o);cars[i]=o;o.position.set(-5+i*4.4-(i>=6?44:0),.04,-48);o.userData.label=names[i];scene.add(o)
 garage.options[i+1].disabled=false}
 names.forEach((s,i)=>{garage.add(new Option((i+1)%10+'   '+s,i));garage.options[i+1].disabled=true})
 park(makeCar(T,0),0)
@@ -175,14 +199,17 @@ ride.rotation.y+=dt*turn*1.6*Math.tanh(speed/6)
 let a=ride.rotation.y,x=p.x-Math.sin(a)*speed*dt,z=p.z-Math.cos(a)*speed*dt
 if(free(x,z,2)) {p.x=x;p.z=z}else speed*=-.2
 }else{
-let state=drive(dt,gas,lr,lock,!month,ride.rotation.y,(dx,dz)=>{
- if(!free(p.x+dx,p.z+dz,1.15))return false
- p.x+=dx;p.z+=dz;return true},depth)
+let state=drive(dt,gas,lr,lock,!month,ride.rotation.y,(dx,dz,a,old)=>resolveMove(ride,dx,dz,a,old),depth)
+shock=Math.max(shock*Math.exp(-dt*8),Math.min(1,state.impact/14))
+if(state.impact>2&&t-lastCrash>.22){if(!muted)motor?.bump?.(state.impact);lastCrash=t}
+rollBody=T.MathUtils.damp(rollBody,clamp(state.spin*state.forward*.0019,-.045,.045),6,dt)
+nose=T.MathUtils.damp(nose,clamp((state.speed-speed)/Math.max(.001,dt)*.0015,-.05,.022),8,dt)
 for(let w of ride.userData.wheels){
  const roll=state.forward-state.spin*w.pivot.position.x
  if(!lock||w.dir===-1)w.wheel.rotation.x-=roll*dt/(w.radius||w.pivot.position.y)
  if(w.dir===-1)w.pivot.rotation.y=state.steer*.42
 }
+ride.userData.brakes(lock||gas*state.forward<-.5)
 speed=state.speed;turn=state.steer;ride.rotation.y=state.angle
 lag=T.MathUtils.damp(lag,state.slip*.66,6,dt)
 drift=clamp((Math.abs(state.side)-.85)/4+(lock?speed*.16:0),0,1)
@@ -193,7 +220,11 @@ if(ride!==jet){dash(Math.abs(speed)*3.6,turn)}
 camera.position.copy(p)
 if(first)camera.position.add(new T.Vector3(ride===jet?0:-.34,ride===jet?1.54:1.13,.14).applyAxisAngle(new T.Vector3(0,1,0),a))
 else camera.position.add(new T.Vector3(0,2.16,6.35+speed*.034).applyAxisAngle(new T.Vector3(0,1,0),a+yaw-lag))
-camera.rotation.set(first?pitch:-.194+pitch*.45,a+yaw-(first?0:lag),ride===jet?ride.rotation.z*.4:lag*.04,'YXZ')
+camera.rotation.set(first?pitch:-.194+pitch*.45,a+yaw-(first?0:lag),ride===jet?ride.rotation.z*.4:lag*.04+rollBody,'YXZ')
+if(ride!==jet){
+ camera.rotation.x+=nose+shock*.027*Math.sin(t*56)
+ camera.position.y+=shock*.092*Math.sin(t*64)+Math.min(.025,speed*.0008)*Math.sin(t*21)
+}
 }else{
 let d=dt*(keys.has('ShiftLeft')?6:3)/Math.max(1,Math.hypot(gas,lr)),x=p.x-d*(gas*Math.sin(yaw)+lr*Math.cos(yaw)),z=p.z-d*(gas*Math.cos(yaw)-lr*Math.sin(yaw))
 if(free(x,p.z,.32))p.x=x;if(free(p.x,z,.32))p.z=z
