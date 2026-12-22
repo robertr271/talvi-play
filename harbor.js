@@ -46,13 +46,27 @@ for(const s of [-1,1]){
 const flakes=new T.BufferGeometry(),pts=[]
 for(let i=0;i<12500;i++)pts.push(rand()*270-160,rand()*26,rand()*140-100)
 flakes.setAttribute('position',new T.Float32BufferAttribute(pts,3))
-const snowfall=new T.Points(flakes,new T.PointsMaterial({color:0xffffff,size:.048,transparent:true,opacity:.77,depthWrite:false}))
+const snowfall=new T.Points(flakes,new T.ShaderMaterial({
+ uniforms:{stamp:clock},transparent:true,depthWrite:false,
+ vertexShader:`
+ uniform float stamp;
+ varying float alpha;
+ void main(){
+ vec3 p=position;
+ p.y=mod(p.y-stamp*(1.+fract(p.x)*1.12),26.);
+ p.x+=stamp*.51+sin(stamp*.81+p.z)*.74;
+ p.z+=cos(stamp*.54+p.x)*.39;
+ p.xz=cameraPosition.xz+mod(p.xz-cameraPosition.xz+65.,130.)-65.;
+ vec4 eye=viewMatrix*vec4(p,1.);
+ alpha=.73*smoothstep(1.,4.,-eye.z)*(1.-smoothstep(27.,64.,-eye.z));
+ gl_PointSize=clamp(23./max(1.,-eye.z),1.,4.);
+ gl_Position=projectionMatrix*eye;}`,
+ fragmentShader:`varying float alpha; void main(){
+ float f=1.-smoothstep(.15,.5,length(gl_PointCoord-.5));
+ gl_FragColor=vec4(.9,.95,1.,alpha*f);}`}))
+snowfall.frustumCulled=false
 scene.add(snowfall)
-let last=0
 return {jet,sea,snowfall,update(t){
  clock.value=t;jet.position.y=-.42+.04*Math.sin(t*2);jet.rotation.z=.034*Math.sin(t*1.8)
- const attr=flakes.attributes.position,dt=Math.min(.1,t-last);last=t
- for(let i=1;i<attr.array.length;i+=3)attr.array[i]=(attr.array[i]+26-dt*(1+i%7*.12))%26
- attr.needsUpdate=true;snowfall.position.x=2*Math.sin(.53*t)
 }}
 }

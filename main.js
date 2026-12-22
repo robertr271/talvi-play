@@ -1,4 +1,4 @@
-const T=THREE,scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.025,700),renderer=new T.WebGLRenderer({antialias:true}),canvas=renderer.domElement
+const T=THREE,scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.085,700),renderer=new T.WebGLRenderer({antialias:true}),canvas=renderer.domElement
 document.body.append(canvas)
 scene.add(camera)
 renderer.shadowMap.enabled=true
@@ -26,7 +26,7 @@ vec2 p=v-.5;float r=dot(p,p);vec2 uv=.5+p*(.97+.058*r);
 vec3 c=texture2D(frame,uv).rgb;
 vec3 eye=cameraPoint(uv);
 vec3 world=(eyeToWorld*vec4(eye,1.)).xyz;
-if(wet&&abs(world.y)<.025&&((world.z< -62.&&world.z> -194.&&(abs(world.x+342.)<7.9||abs(world.x+254.)<7.9||abs(world.z+186.)<7.9&&abs(world.x+298.)<44.))||abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
+if(wet&&abs(world.y)<.025&&((abs(world.x+186.)<76.&&abs(world.z+226.)<48.&&(abs(world.z+226.)>32.||abs(world.x+186.)>60.))||(world.z< -62.&&world.z> -194.&&(abs(world.x+342.)<7.9||abs(world.x+254.)<7.9||abs(world.z+186.)<7.9&&abs(world.x+298.)<44.))||abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
  vec3 n=vec3(eyeToWorld[0].y,eyeToWorld[1].y,eyeToWorld[2].y);
  vec3 ray=reflect(normalize(eye),n);
  float patchiness=noise(world.xz*1.6)*.57+noise(world.xz*.52)*.43;
@@ -82,13 +82,16 @@ let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=
 const coast=quay(T,scene,box),jet=coast.jet,dash=cockpit(T,camera),avatar=person(T),cars=[]
 scene.add(avatar.root)
 const espa=esplanadi(T,scene,box),spray=powder(T,scene)
-function instructions(hidden){
- help.hidden=hidden;guide.textContent=hidden?'Näytä ohjeet':'Piilota ohjeet'
- guide.setAttribute('aria-expanded',String(!hidden));guide.blur()
- try{localStorage.setItem('guideHidden',String(hidden))}catch{}
+function instructions(minimal){
+ document.body.classList.toggle('minimal',minimal)
+ meter.setAttribute('aria-pressed',String(minimal))
+ meter.setAttribute('aria-label',minimal?'Näytä kaikki tiedot':'Näytä vain nopeus')
+ guide.blur();meter.blur()
 }
-guide.onclick=()=>instructions(!help.hidden)
-try{instructions(localStorage.getItem('guideHidden')==='true')}catch{}
+function toggleHUD(){instructions(!document.body.classList.contains('minimal'))}
+guide.onclick=meter.onclick=toggleHUD
+canvas.ondblclick=()=>{if(!ride)instructions(false)}
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)instructions(false)})
 const resolveMove=trafficContact(cars,coast,espa)
 let shock=0,rollBody=0,nose=0,lastCrash=-1
 const probe=new T.WebGLCubeRenderTarget(128,{type:rt.texture.type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -135,7 +138,7 @@ if(ride===jet&&!month)enter(null)
 sail.hidden=!month;coast.season(month);espa.season(month)
 ambient.intensity=[.94,.8,.7,.62][month];sun.intensity=[3,4,5,3.8][month]
 sun.color.setHex([0xffdebc,0xffedce,0xffdeb1,0xffb574][month])
-scene.fog.density=[.009,.006,.004,.007][month]
+scene.fog.density=[.0067,.006,.004,.007][month]
 season.blur()}
 season.onchange=climate;climate()
 garage.onchange=()=>{if(garage.value!=='')enter(cars[+garage.value]);garage.blur()}
@@ -146,11 +149,15 @@ onblur=()=>keys.clear()
 onkeyup=e=>keys.delete(e.code)
 street.onclick=()=>{street.blur();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT',key:'t'}));keys.delete('KeyT')}
 onkeydown=e=>{
-if(e.target.tagName==='SELECT')return
+if(e.target.tagName==='SELECT'||e.target.tagName==='BUTTON'&&e.code==='Space')return
 if(e.code==='Space')e.preventDefault();keys.add(e.code);if(e.repeat)return
 let k=e.key.toLowerCase(),i=(+k+9)%10
 if(/^\d$/.test(k)&&cars[i])enter(cars[i])
 if(k==='j'&&month)enter(jet)
+if(k==='b'){
+ const o=ride&&ride!==jet?ride:cars[0]
+ for(let x=-197;x>=-239;x-=7)if(!cars.some(c=>c!==o&&Math.hypot(c.position.x-x,c.position.z+186)<5)){
+ enter(o);o.position.set(x,.04,-186);o.rotation.y=0;pitch=.425;fx.clear();break}}
 if(k==='n'){
  const o=ride&&ride!==jet?ride:cars[0]
  for(let z=-87;z>-165;z-=9)if(!cars.some(c=>c!==o&&Math.hypot(c.position.x+342,c.position.z-z)<5)){
@@ -166,7 +173,7 @@ if(k==='t'){
  if(cars.some(c=>c!==vehicle&&Math.hypot(c.position.x-x,c.position.z+62)<5)||coast.blocked(x,-62,2))continue
  enter(vehicle);vehicle.position.set(x,.04,-62);vehicle.rotation.y=-Math.PI/2;fx.clear();break}}
 if(k==='h')enter(null)
-if(k==='r')uniforms.wet.value=!uniforms.wet.value;if(k==='i')instructions(!help.hidden)
+if(k==='r')uniforms.wet.value=!uniforms.wet.value;if(k==='i')toggleHUD();if(k==='escape')instructions(false)
 if(k==='v'){first=!first;yaw=pitch=0}
 if(k==='f'){
 if(ride){let p=ride.position.clone(),a=ride.rotation.y,isJet=ride===jet
@@ -178,7 +185,7 @@ if(dest){enter(null);pos.copy(dest);yaw=a}
 function free(x,z,r,foot=false){
 let pier=x>15-r&&x<89+r&&z<44+r||x> -82-r&&x< -70+r&&z<30+r
 if(ride===jet&&!foot)return month&&x> -115&&x<120&&z>2&&z<168&&!pier
-if(x< -125?espa.blocked(x,z,r):x>124-r||z< -69+r||z> -r&&!(x>15+r&&x<89-r&&z<44-r||x> -82+r&&x< -70-r&&z<30-r)||coast.blocked(x,z,r))return false
+if((x< -125||z< -170)?espa.blocked(x,z,r):x>124-r||z< -69+r||z> -r&&!(x>15+r&&x<89-r&&z<44-r||x> -82+r&&x< -70-r&&z<30-r)||coast.blocked(x,z,r))return false
 return !cars.some(o=>o!==ride&&Math.hypot(o.position.x-x,o.position.z-z)<1.9+r)}
 
 let then=performance.now()
@@ -188,7 +195,7 @@ let axis=(a,b)=>Number(keys.has('Key'+a))-Number(keys.has('Key'+b)),gas=axis('W'
 coast.update(t);avatar.root.visible=(!ride||ride===jet)&&!first;if(ride===jet){avatar.update(t,0);avatar.root.position.copy(jet.position);avatar.root.position.y+=.21;avatar.root.rotation.y=jet.rotation.y}
 dash.group.visible=!!ride&&ride!==jet&&first
 let p=ride?ride.position:pos
-district.textContent=p.z< -175?'HELSINKI / ALEKSANTERINKATU':p.z< -69&&p.x< -125?(p.x< -298?'HELSINKI / FABIANINKATU':'HELSINKI / UNIONINKATU'):p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
+district.textContent=p.z< -258&&p.x> -264?'HELSINKI / HALLITUSKATU':p.z< -194&&p.x> -126?'HELSINKI / SNELLMANINKATU':p.z< -194&&p.x> -246?'HELSINKI / SENAATINTORI':p.z< -194?'HELSINKI / UNIONINKATU':p.z< -175?'HELSINKI / ALEKSANTERINKATU':p.z< -69&&p.x< -125?(p.x< -298?'HELSINKI / FABIANINKATU':'HELSINKI / UNIONINKATU'):p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
 let depth=!month&&ride&&ride!==jet?Math.max(...[-1.45,0,1.45].map(d=>espa.depth(p.x+d*Math.sin(ride.rotation.y),p.z+d*Math.cos(ride.rotation.y)))):0
 let drift=0,lock=ride&&ride!==jet&&keys.has('Space')
 if(ride){
@@ -214,6 +221,7 @@ speed=state.speed;turn=state.steer;ride.rotation.y=state.angle
 lag=T.MathUtils.damp(lag,state.slip*.66,6,dt)
 drift=clamp((Math.abs(state.side)-.85)/4+(lock?speed*.16:0),0,1)
 }
+if(!first&&speed>1&&pitch>.18)pitch=T.MathUtils.damp(pitch,.12,3,dt)
 let a=ride.rotation.y
 ride.visible=!dash.group.visible
 if(ride!==jet){dash(Math.abs(speed)*3.6,turn)}

@@ -1,6 +1,7 @@
 function esplanadi(T,scene,box){
 const material=color=>new T.MeshStandardMaterial({color,roughness:.85})
 const snow=material(0xdce6f0),grass=material(0x567947),street=scene.children.find(o=>o.geometry?.parameters?.width===450).material
+const senateArea=senate(scene,T,box,street)
 let park=box(-393,-.51,-24,534,1,100,snow)
 let north=box(-442,-.05,-62,438,.12,14,street),south=box(-393,-.05,10,534,.12,14,street)
 const crossings=[-342,-254],northRoad=-186
@@ -113,10 +114,10 @@ return {compress(car){
  let i=Math.floor((x+666)*4096/800)+(z< -25?0:4096)
  for(let j=-3;j<=3;j++)grooves[i+j]=Math.max(grooves[i+j],255-60*Math.abs(j))
  tracks.needsUpdate=true
- }},season(n){grooves.fill(0);tracks.needsUpdate=true;plaza.material=park.material=n?grass:snow;piles.visible=!n;crowns.visible=!!n;crowns.material.color.setHex(n===3?0xff8627:0xffffff)},
-trees:trunks,blocked(x,z,r){return this.outside(x,z,r)||trunks.some(([a,b])=>Math.abs(x-a)<r+.22&&Math.abs(z-b)<r+.22)},
-outside(x,z,r=0){if(z< -69+r)return !(crossings.some(a=>Math.abs(x-a)<10-r)&&z> -196+r||Math.abs(z-northRoad)<10-r&&x> -352+r&&x< -244-r);return x< -659+r||z< -69+r||z>19-r},
-depth(x,z){if(z< -55||z>3&&x<-125||near(x)&&x< -125)return 0
+ }},season(n){senateArea.season(n);grooves.fill(0);tracks.needsUpdate=true;plaza.material=park.material=n?grass:snow;piles.visible=!n;crowns.visible=!!n;crowns.material.color.setHex(n===3?0xff8627:0xffffff)},
+solids:senateArea.solids,trees:trunks,blocked(x,z,r){return senateArea.solids.some(([a,b,w,d])=>w>0&&Math.abs(x-a)<w/2+r&&Math.abs(z-b)<d/2+r)|| this.outside(x,z,r)||trunks.some(([a,b])=>Math.abs(x-a)<r+.22&&Math.abs(z-b)<r+.22)},
+outside(x,z,r=0){if(x> -264+r&&x< -109-r&&z> -274+r&&z< -177-r)return false;if(z< -69+r)return !(crossings.some(a=>Math.abs(x-a)<10-r)&&z> -196+r||Math.abs(z-northRoad)<10-r&&x> -352+r&&x< -244-r);return x< -659+r||z< -69+r||z>19-r},
+depth(x,z){if(x> -246&&x< -126&&z> -258&&z< -194)return .24;if(z< -55||z>3&&x<-125||near(x)&&x< -125)return 0
 return Math.abs(z+54)<1.2||x< -125&&Math.abs(z-2)<1.2?1:x< -125?.62:.32}}
 }
 

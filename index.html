@@ -1,10 +1,22 @@
 <!doctype html><html lang="fi"><meta charset=utf-8><title>Helsinki / Kauppatori</title><link rel="icon" href="data:,"><style>
 body{margin:0;background:#131416;color:white;font:14px system-ui;overflow:hidden}aside,nav,footer{position:absolute;background:#0e1a25db;padding:12px 18px;border-radius:6px;backdrop-filter:blur(8px)}aside{top:3%;left:2%;pointer-events:none}nav{top:3%;right:2%;display:flex;gap:10px;padding:8px}footer{bottom:3%;left:2%;font-size:12px}b{letter-spacing:2px;font-size:11px;color:#b9daef}#info{margin-top:4px}select,button{background:#263b4b;border:none;border-radius:4px;color:white;padding:8px;cursor:pointer}a{color:#bbdaea}[hidden]{display:none}
 #meter{position:absolute;right:3%;bottom:5%;width:116px;height:116px;text-align:center;border-radius:50%;background:radial-gradient(circle,#0c1722e8 66%,transparent 67%),conic-gradient(from 210deg,#ffbb73 var(--arc),#ffffff52 0deg 300deg,transparent 300deg)}#km{display:block;font:italic 600 42px system-ui;margin-top:21px;color:white}#mode{font:700 10px system-ui;letter-spacing:1px;color:#ffbe87}footer{max-width:65%}
-</style><section hidden id="meter"><span id="km"></span><span id="mode"></span></section><aside><b id="district">HELSINKI &nbsp; / &nbsp; KAUPPATORI</b><div id="info">Ladataan</div></aside>
-<nav><button id="guide" aria-controls="help">Piilota ohjeet</button><select id="season" aria-label="Vuodenaika"><option>Talvi</option><option>Kevät</option><option>Kesä</option><option>Syksy</option></select><button id="street" hidden>Kadulle · T</button><select id="garage" aria-label="Auto"><option value="">Valitse auto</option></select><button id="sail" hidden>Vesijetti · J</button></nav>
-<footer id="help">Klikkaa kuvaa · WASD liiku · Shift juokse · Space käsijarru · F kyytiin / ulos · V kamera · N Fabianinkadulle · E Esplanadille · T kadulle · H torille · M ääni · Esc valikko · R heijastukset · I ohje &nbsp; <a href="CAR-LICENSES.txt" target="_blank">Tekijät</a></footer>
-<script src="three.js"></script><script src="emerald.js"></script><script src="cars.js"></script><script src="axles.js"></script><script src="imports.js"></script><script src="skyline.js"></script><script src="market.js"></script><script src="harbor.js"></script><script src="quay.js"></script><script src="person.js"></script><script src="motor.js"></script><script src="drift.js"></script><script src="windows.js"></script><script src="espa.js"></script><script src="powder.js"></script><script src="contact.js"></script><script src="main.js"></script></html>
+
+#meter{border:0;padding:0;display:flex;flex-direction:column;align-items:center;font-family:inherit}
+#meter[hidden],body.minimal :is(aside,nav,footer,#mode){display:none}
+#meter:focus-visible,#guide:focus-visible{outline:2px solid #ffc390;outline-offset:3px}
+#km{font-variant-numeric:tabular-nums}
+body.minimal #meter{width:auto;height:auto;display:flex;flex-direction:row;align-items:baseline;gap:8px;bottom:4%;padding:5px 12px;border-radius:10px;background:linear-gradient(110deg,#0613214d,#0613219c);text-shadow:0 1px 5px #000;backdrop-filter:blur(4px)}
+body.minimal #meter[hidden]{display:none}
+body.minimal #meter::after{content:"km/h";font:600 14px system-ui;color:#e3edf6}
+body.minimal #km{margin:0;font-size:clamp(34px,3.8vw,60px)}
+#guide{background:#e2eef7;color:#142a3b;font-weight:600}
+nav{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+@media(max-width:740px){nav{max-width:53%;gap:4px}nav button,nav select{padding:5px;font-size:11px}aside{padding:8px;max-width:31%}footer{font-size:10px;max-width:53%}}
+</style><button type="button" hidden id="meter" aria-label="Vaihda mittarinäkymää" aria-pressed="false"><span id="km"></span><span id="mode"></span></button><aside id="locationPanel"><b id="district">HELSINKI &nbsp; / &nbsp; KAUPPATORI</b><div id="info">Ladataan</div></aside>
+<nav id="controls"><button type="button" id="guide" aria-controls="locationPanel controls help" title="Palauta valikot napsauttamalla nopeutta tai painamalla I tai Esc">Vain nopeus · I</button><select id="season" aria-label="Vuodenaika"><option>Talvi</option><option>Kevät</option><option>Kesä</option><option>Syksy</option></select><button id="street" hidden>Kadulle · T</button><select id="garage" aria-label="Auto"><option value="">Valitse auto</option></select><button id="sail" hidden>Vesijetti · J</button></nav>
+<footer id="help">Klikkaa kuvaa · WASD liiku · Shift juokse · Space käsijarru · F kyytiin / ulos · V kamera · B Senaatintorille · N Fabianinkadulle · E Esplanadille · T kadulle · H torille · M ääni · Esc valikko · R heijastukset · I vain nopeus / kaikki tiedot &nbsp; <a href="CAR-LICENSES.txt" target="_blank">Tekijät</a></footer>
+<script src="three.js"></script><script src="emerald.js"></script><script src="cars.js"></script><script src="axles.js"></script><script src="imports.js"></script><script src="skyline.js"></script><script src="market.js"></script><script src="harbor.js"></script><script src="quay.js"></script><script src="person.js"></script><script src="motor.js"></script><script src="drift.js"></script><script src="windows.js"></script><script src="senate.js"></script><script src="espa.js"></script><script src="powder.js"></script><script src="contact.js"></script><script src="main.js"></script></html>
 
 
 
