@@ -26,7 +26,7 @@ vec2 p=v-.5;float r=dot(p,p);vec2 uv=.5+p*(.97+.058*r);
 vec3 c=texture2D(frame,uv).rgb;
 vec3 eye=cameraPoint(uv);
 vec3 world=(eyeToWorld*vec4(eye,1.)).xyz;
-if(wet&&abs(world.y)<.025&&abs(world.z+62.)<6.95&&eye.z>-66.){
+if(wet&&abs(world.y)<.025&&(abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
  vec3 n=vec3(eyeToWorld[0].y,eyeToWorld[1].y,eyeToWorld[2].y);
  vec3 ray=reflect(normalize(eye),n);
  float patchiness=noise(world.xz*1.6)*.57+noise(world.xz*.52)*.43;
@@ -68,6 +68,14 @@ let m=c.isMaterial?c:new T.MeshStandardMaterial({color:c})
 let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
 const coast=quay(T,scene,box),jet=coast.jet,dash=cockpit(T,camera),avatar=person(T),cars=[]
 scene.add(avatar.root)
+const espa=esplanadi(T,scene,box),spray=powder(T,scene)
+function instructions(hidden){
+ help.hidden=hidden;guide.textContent=hidden?'Näytä ohjeet':'Piilota ohjeet'
+ guide.setAttribute('aria-expanded',String(!hidden));guide.blur()
+ try{localStorage.setItem('guideHidden',String(hidden))}catch{}
+}
+guide.onclick=()=>instructions(!help.hidden)
+try{instructions(localStorage.getItem('guideHidden')==='true')}catch{}
 const probe=new T.WebGLCubeRenderTarget(128,{type:rt.texture.type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 const reflect=new T.CubeCamera(.2,410,probe)
 reflect.position.set(0,2,-46)
@@ -100,7 +108,7 @@ enter(null)
 function climate(){
 fx.clear();month=season.selectedIndex
 if(ride===jet&&!month)enter(null)
-sail.hidden=!month;coast.season(month)
+sail.hidden=!month;coast.season(month);espa.season(month)
 ambient.intensity=[.94,.8,.7,.62][month];sun.intensity=[3,4,5,3.8][month]
 sun.color.setHex([0xffdebc,0xffedce,0xffdeb1,0xffb574][month])
 scene.fog.density=[.009,.006,.004,.007][month]
@@ -118,13 +126,18 @@ if(e.code==='Space')e.preventDefault();keys.add(e.code);if(e.repeat)return
 let k=e.key.toLowerCase(),i=(+k+9)%10
 if(/^\d$/.test(k)&&cars[i])enter(cars[i])
 if(k==='j'&&month)enter(jet)
+if(k==='e'){
+ let o=ride&&ride!==jet?ride:cars[0]
+ for(let x=-172;x>-220;x-=8){
+ if(cars.some(c=>c!==o&&Math.hypot(c.position.x-x,c.position.z+62)<5))continue
+ enter(o);o.position.set(x,.04,-62);o.rotation.y=Math.PI/2;fx.clear();break}}
 if(k==='t'){
  let vehicle=ride&&ride!==jet?ride:cars[0]
  for(let x=-103;x<-35;x+=8){
  if(cars.some(c=>c!==vehicle&&Math.hypot(c.position.x-x,c.position.z+62)<5)||coast.blocked(x,-62,2))continue
  enter(vehicle);vehicle.position.set(x,.04,-62);vehicle.rotation.y=-Math.PI/2;fx.clear();break}}
 if(k==='h')enter(null)
-if(k==='r')uniforms.wet.value=!uniforms.wet.value;if(k==='i')help.hidden=!help.hidden
+if(k==='r')uniforms.wet.value=!uniforms.wet.value;if(k==='i')instructions(!help.hidden)
 if(k==='v'){first=!first;yaw=pitch=0}
 if(k==='f'){
 if(ride){let p=ride.position.clone(),a=ride.rotation.y,isJet=ride===jet
@@ -136,7 +149,7 @@ if(dest){enter(null);pos.copy(dest);yaw=a}
 function free(x,z,r,foot=false){
 let pier=x>15-r&&x<89+r&&z<44+r||x> -82-r&&x< -70+r&&z<30+r
 if(ride===jet&&!foot)return month&&x> -115&&x<120&&z>2&&z<168&&!pier
-if(Math.abs(x)>124-r||z< -69+r||z> -r&&!(x>15+r&&x<89-r&&z<44-r||x> -82+r&&x< -70-r&&z<30-r)||coast.blocked(x,z,r))return false
+if(x< -125?espa.blocked(x,z,r):x>124-r||z< -69+r||z> -r&&!(x>15+r&&x<89-r&&z<44-r||x> -82+r&&x< -70-r&&z<30-r)||coast.blocked(x,z,r))return false
 return !cars.some(o=>o!==ride&&Math.hypot(o.position.x-x,o.position.z-z)<1.9+r)}
 
 let then=performance.now()
@@ -146,6 +159,8 @@ let axis=(a,b)=>Number(keys.has('Key'+a))-Number(keys.has('Key'+b)),gas=axis('W'
 coast.update(t);avatar.root.visible=(!ride||ride===jet)&&!first;if(ride===jet){avatar.update(t,0);avatar.root.position.copy(jet.position);avatar.root.position.y+=.21;avatar.root.rotation.y=jet.rotation.y}
 dash.group.visible=!!ride&&ride!==jet&&first
 let p=ride?ride.position:pos
+district.textContent=p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
+let depth=!month&&ride&&ride!==jet?Math.max(...[-1.45,0,1.45].map(d=>espa.depth(p.x+d*Math.sin(ride.rotation.y),p.z+d*Math.cos(ride.rotation.y)))):0
 let drift=0,lock=ride&&ride!==jet&&keys.has('Space')
 if(ride){
 if(ride===jet){
@@ -157,7 +172,7 @@ if(free(x,z,2)) {p.x=x;p.z=z}else speed*=-.2
 }else{
 let state=drive(dt,gas,lr,lock,!month,ride.rotation.y,(dx,dz)=>{
  if(!free(p.x+dx,p.z+dz,1.8))return false
- p.x+=dx;p.z+=dz;return true})
+ p.x+=dx;p.z+=dz;return true},depth)
 speed=state.speed;turn=state.steer;ride.rotation.y=state.angle
 lag=T.MathUtils.damp(lag,state.slip*.66,6,dt)
 drift=clamp((Math.abs(state.side)-.85)/4+(lock?speed*.16:0),0,1)
@@ -181,7 +196,7 @@ camera.rotation.set(pitch,yaw,.009*Math.sin(step),'YXZ')
 if(!first){
 camera.position.add(new T.Vector3(0,.64,4.1).applyAxisAngle(new T.Vector3(0,1,0),yaw))
 camera.rotation.set(-.23+pitch,yaw,0,'YXZ')}}
-motor?.(!muted&&document.hasFocus()&&ride&&ride!==jet,Math.abs(speed),gas,drift,!month);fx.draw(dt,ride,drift,!month)
+motor?.(!muted&&document.hasFocus()&&ride&&ride!==jet,Math.abs(speed),gas,drift,!month);if(depth>0)espa.compress(ride);spray(dt,ride,speed,depth);fx.draw(dt,ride,Math.max(drift,depth*Math.min(1.55,speed/5)),!month)
 camera.fov=T.MathUtils.damp(camera.fov,68+(ride&&!first?Math.min(9,Math.abs(speed)*.4):0),4,dt)
 camera.updateProjectionMatrix()
 meter.hidden=!ride

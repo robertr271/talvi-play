@@ -1,7 +1,7 @@
 // Local longitudinal and lateral velocities in metres per second.
 function chassis(){
  let forward=0,side=0,spin=0,steer=0
- return function advance(dt,gas,input,lock,winter,angle,move){
+ return function advance(dt,gas,input,lock,winter,angle,move,depth=0){
  const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
  for(let j=0;j<n;j++){
  const v=Math.hypot(forward,side),grip=winter?.92:1.28
@@ -12,7 +12,9 @@ function chassis(){
  angle+=da
  let f=forward*c-side*s
  side=(side*c+forward*s)*Math.exp(-h*(lock?.26:grip*(1.17+2.6*Math.exp(-v*.45)+(!gas&&!input?1:0))))
+ side*=Math.exp(-depth*.6*h)
  let power=gas*(gas*f<0?16:10.8)*(lock?.12:1)
+ f*=Math.exp(-depth*.57*h)
  f+=h*(power-f*(.06+.006*Math.abs(f)))
  if(lock)side=Math.sign(side)*Math.max(0,Math.abs(side)-h*(Math.abs(f)<3?5:1.6))
  if(lock)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*6.5)

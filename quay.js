@@ -2,6 +2,7 @@ function quay(T,scene,box){
 const sea=shore(scene,T,box),blocked=market(scene,T,box)
 let v=[],colors=[]
 for(let [id,h,p] of blocks){
+if(p.some(([x,z])=>x<925&&z> -35&&z<145))continue
 let c=new T.Color([0x967965,0xcac0a6,0xaa8877,0xa4846d,0xafaaa0][id%5])
 for(let i=1;i<p.length;i++){
 let [x,z]=p[i-1],[a,b]=p[i],y=h*3.65
