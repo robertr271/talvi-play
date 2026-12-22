@@ -3,6 +3,10 @@ const material=color=>new T.MeshStandardMaterial({color,roughness:.85})
 const snow=material(0xdce6f0),grass=material(0x567947),street=scene.children.find(o=>o.geometry?.parameters?.width===450).material
 let park=box(-393,-.51,-24,534,1,100,snow)
 let north=box(-442,-.05,-62,438,.12,14,street),south=box(-393,-.05,10,534,.12,14,street)
+const crossings=[-342,-254],northRoad=-186
+const plaza=box(-255,-.53,-151,250,1,166,snow)
+for(let x of crossings)box(x,-.05,-124,16,.12,124,street)
+box(-298,-.049,northRoad,104,.12,16,street)
 let roads=[north,south],links=[-642,-471,-344,-145]
 for(let x of links)roads.push(box(x,-.045,-26,15,.12,72,street))
 let components=[],trunks=[],banks=[],leaves=[]
@@ -18,6 +22,7 @@ for(let x of links)for(let z of [-62,10])for(let j=-6;j<=6;j++)part(x+10,.026,z+
 for(let s of [-1,1]){
  let z=s<0?-72:21
  for(let x=-650;x<-128;x+=22){
+ if(s<0&&crossings.includes(x))continue
  let h=15+Math.floor(rand()*3)*3.2,c=[0xc9a478,0xcac1ae,0xb39380,0xcabda0,0x939fa1][Math.floor(rand()*5)]
  part(x,h/2,z+s*8,21.95,h,16,c)
  for(let y of [.5,4,h-.5,h])part(x,y,z,22,.32,.55,0xded5bf)
@@ -33,6 +38,38 @@ for(let s of [-1,1]){
  part(a,y+.41,z-s*.33,1.4,.064,.07,0xcecec4)
  part(a,y-1.16,z-s*.3,1.93,.15,.48,0xe9dec7)
  }}}
+}
+// North loop. Recessed windows, ground-floor shops and cornices.
+for(let x of crossings)for(let sign of [-1,1])for(let i=0;i<5;i++){
+ let z=-80-21.7*i,w=x+sign*11.3,h=17+Math.floor(rand()*3)*3
+ part(w+sign*10,h/2,z,20,h,21.6,[0xc5ac91,0xcca875,0xcac1b2,0xd3c5a6,0xc29881][i])
+ for(let y of [4,h-.6,h])part(w,y,z,.8,.39,21.7,0xf2e5cf)
+ for(let j=-3;j<=3;j++){
+ let b=z+3*j
+ part(w-sign*.12,2,b,.29,3.8,2.77,0x293f4c)
+ for(let y=6;y<h-1;y+=3.1){
+ part(w-sign*.12,y,b,.32,2.2,1.8,0xe9dbc5)
+ part(w-sign*.31,y,b,.12,1.98,1.54,rand()<.13?0xe8c290:0x374756)
+ part(w-sign*.39,y,b,.06,2,.07,0xdacdb8)
+ part(w-sign*.39,y+.4,b,.06,.076,1.58,0xdacdb8)
+ }}
+}
+for(let s of [-1,1])for(let j=0;j<3;j++){
+ let x=-320+j*22,z=northRoad+s*11,h=20+j*2
+ part(x,h/2,z+s*8,22,h,16,0xd6c6a9)
+ for(let y of [4,h])part(x,y,z,22,.55,.72,0xf6ebe0)
+ for(let i=-3;i<=3;i++)for(let y=2;y<h-1;y+=3.25){
+ part(x+i*3,y,z-s*.18,1.73,2.3,.44,0xf9ead8)
+ part(x+i*3,y,z-s*.42,1.47,2,.1,0x344653)
+ part(x+i*3,y,z-s*.5,.07,2,.08,0xe2d6c6)}
+}
+for(let x of crossings){
+ for(let z=-173;z<-72;z+=6)part(x,.024,z,.12,.008,2.8,0xe5ddd4)
+ for(let z of [-173,-76])for(let j=-6;j<=6;j++)part(x+j,.025,z,.48,.012,3.5,0xe8e5de)
+ for(let z=-165;z<-85;z+=20)for(let d of [-1,1]){
+ part(x+d*9,2.5,z,.12,5,.12,0x292f32)
+ part(x+d*9,5,z,.48,.69,.48,0xffd792)
+ part(x+d*9,5.4,z,.64,.12,.64,0x303338)}
 }
 for(let z of [-47,-34,-16,-3])for(let x=-627;x<-156;x+=12){
  if(near(x))continue
@@ -76,8 +113,8 @@ return {compress(car){
  let i=Math.floor((x+666)*4096/800)+(z< -25?0:4096)
  for(let j=-3;j<=3;j++)grooves[i+j]=Math.max(grooves[i+j],255-60*Math.abs(j))
  tracks.needsUpdate=true
- }},season(n){grooves.fill(0);tracks.needsUpdate=true;park.material=n?grass:snow;piles.visible=!n;crowns.visible=!!n;crowns.material.color.setHex(n===3?0xff8627:0xffffff)},
-blocked(x,z,r){return x< -659+r||z< -69+r||z>19-r||trunks.some(([a,b])=>Math.abs(x-a)<r+.22&&Math.abs(z-b)<r+.22)},
+ }},season(n){grooves.fill(0);tracks.needsUpdate=true;plaza.material=park.material=n?grass:snow;piles.visible=!n;crowns.visible=!!n;crowns.material.color.setHex(n===3?0xff8627:0xffffff)},
+blocked(x,z,r){if(z< -69+r)return !(crossings.some(a=>Math.abs(x-a)<10-r)&&z> -196+r||Math.abs(z-northRoad)<10-r&&x> -352+r&&x< -244-r);return x< -659+r||z< -69+r||z>19-r||trunks.some(([a,b])=>Math.abs(x-a)<r+.22&&Math.abs(z-b)<r+.22)},
 depth(x,z){if(z< -55||z>3&&x<-125||near(x)&&x< -125)return 0
 return Math.abs(z+54)<1.2||x< -125&&Math.abs(z-2)<1.2?1:x< -125?.62:.32}}
 }

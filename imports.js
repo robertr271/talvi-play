@@ -35,6 +35,6 @@ async function imported(T,index){
   const mesh=new T.Mesh(geo,mats[i]);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
  })
  group.name=['BMW 335i','Ferrari 458 Italia','Porsche GT3 RSR','Mercedes AMG GLS','Porsche Mission E'][index]
- group.userData.wheels=[]
+ rigWheels(T,group,index)
  return group
 }

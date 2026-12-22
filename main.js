@@ -26,7 +26,7 @@ vec2 p=v-.5;float r=dot(p,p);vec2 uv=.5+p*(.97+.058*r);
 vec3 c=texture2D(frame,uv).rgb;
 vec3 eye=cameraPoint(uv);
 vec3 world=(eyeToWorld*vec4(eye,1.)).xyz;
-if(wet&&abs(world.y)<.025&&(abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
+if(wet&&abs(world.y)<.025&&((world.z< -62.&&world.z> -194.&&(abs(world.x+342.)<7.9||abs(world.x+254.)<7.9||abs(world.z+186.)<7.9&&abs(world.x+298.)<44.))||abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
  vec3 n=vec3(eyeToWorld[0].y,eyeToWorld[1].y,eyeToWorld[2].y);
  vec3 ray=reflect(normalize(eye),n);
  float patchiness=noise(world.xz*1.6)*.57+noise(world.xz*.52)*.43;
@@ -90,7 +90,7 @@ let drive,lag=0,ride,yaw,pitch,speed,turn,step=0,first=false,month=0
 function enter(o){
 if(o===jet&&!month)return
 if(ride)ride.visible=true
-drive=chassis();lag=0;ride=o;speed=turn=yaw=0;pitch=-.045;first=false
+drive=chassis();lag=0;ride=o;street.hidden=!ride||ride===jet;speed=turn=yaw=0;pitch=-.045;first=false
 if(!o)pos.set(-2,0,-41)
 garage.value=''
 }
@@ -120,12 +120,17 @@ canvas.onclick=()=>canvas.requestPointerLock()
 onmousemove=e=>{if(document.pointerLockElement){yaw-=e.movementX*.002;pitch=clamp(pitch-e.movementY*.002,-1.15,.85)}}
 onblur=()=>keys.clear()
 onkeyup=e=>keys.delete(e.code)
+street.onclick=()=>{street.blur();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT',key:'t'}));keys.delete('KeyT')}
 onkeydown=e=>{
 if(e.target.tagName==='SELECT')return
 if(e.code==='Space')e.preventDefault();keys.add(e.code);if(e.repeat)return
 let k=e.key.toLowerCase(),i=(+k+9)%10
 if(/^\d$/.test(k)&&cars[i])enter(cars[i])
 if(k==='j'&&month)enter(jet)
+if(k==='n'){
+ const o=ride&&ride!==jet?ride:cars[0]
+ for(let z=-87;z>-165;z-=9)if(!cars.some(c=>c!==o&&Math.hypot(c.position.x+342,c.position.z-z)<5)){
+ enter(o);o.position.set(-342,.04,z);o.rotation.y=0;fx.clear();break}}
 if(k==='e'){
  let o=ride&&ride!==jet?ride:cars[0]
  for(let x=-172;x>-220;x-=8){
@@ -133,7 +138,7 @@ if(k==='e'){
  enter(o);o.position.set(x,.04,-62);o.rotation.y=Math.PI/2;fx.clear();break}}
 if(k==='t'){
  let vehicle=ride&&ride!==jet?ride:cars[0]
- for(let x=-103;x<-35;x+=8){
+ for(let x=-30;x<85;x+=9){
  if(cars.some(c=>c!==vehicle&&Math.hypot(c.position.x-x,c.position.z+62)<5)||coast.blocked(x,-62,2))continue
  enter(vehicle);vehicle.position.set(x,.04,-62);vehicle.rotation.y=-Math.PI/2;fx.clear();break}}
 if(k==='h')enter(null)
@@ -159,7 +164,7 @@ let axis=(a,b)=>Number(keys.has('Key'+a))-Number(keys.has('Key'+b)),gas=axis('W'
 coast.update(t);avatar.root.visible=(!ride||ride===jet)&&!first;if(ride===jet){avatar.update(t,0);avatar.root.position.copy(jet.position);avatar.root.position.y+=.21;avatar.root.rotation.y=jet.rotation.y}
 dash.group.visible=!!ride&&ride!==jet&&first
 let p=ride?ride.position:pos
-district.textContent=p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
+district.textContent=p.z< -175?'HELSINKI / ALEKSANTERINKATU':p.z< -69&&p.x< -125?(p.x< -298?'HELSINKI / FABIANINKATU':'HELSINKI / UNIONINKATU'):p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
 let depth=!month&&ride&&ride!==jet?Math.max(...[-1.45,0,1.45].map(d=>espa.depth(p.x+d*Math.sin(ride.rotation.y),p.z+d*Math.cos(ride.rotation.y)))):0
 let drift=0,lock=ride&&ride!==jet&&keys.has('Space')
 if(ride){
@@ -171,15 +176,20 @@ let a=ride.rotation.y,x=p.x-Math.sin(a)*speed*dt,z=p.z-Math.cos(a)*speed*dt
 if(free(x,z,2)) {p.x=x;p.z=z}else speed*=-.2
 }else{
 let state=drive(dt,gas,lr,lock,!month,ride.rotation.y,(dx,dz)=>{
- if(!free(p.x+dx,p.z+dz,1.8))return false
+ if(!free(p.x+dx,p.z+dz,1.15))return false
  p.x+=dx;p.z+=dz;return true},depth)
+for(let w of ride.userData.wheels){
+ const roll=state.forward-state.spin*w.pivot.position.x
+ if(!lock||w.dir===-1)w.wheel.rotation.x-=roll*dt/(w.radius||w.pivot.position.y)
+ if(w.dir===-1)w.pivot.rotation.y=state.steer*.42
+}
 speed=state.speed;turn=state.steer;ride.rotation.y=state.angle
 lag=T.MathUtils.damp(lag,state.slip*.66,6,dt)
 drift=clamp((Math.abs(state.side)-.85)/4+(lock?speed*.16:0),0,1)
 }
 let a=ride.rotation.y
 ride.visible=!dash.group.visible
-if(ride!==jet){dash(Math.abs(speed)*3.6,turn);for(let w of ride.userData.wheels||[]){if(!lock||w.dir===-1)w.wheel.rotation.x-=speed*dt*3;if(w.dir===-1)w.pivot.rotation.y=turn*.44}}
+if(ride!==jet){dash(Math.abs(speed)*3.6,turn)}
 camera.position.copy(p)
 if(first)camera.position.add(new T.Vector3(ride===jet?0:-.34,ride===jet?1.54:1.13,.14).applyAxisAngle(new T.Vector3(0,1,0),a))
 else camera.position.add(new T.Vector3(0,2.16,6.35+speed*.034).applyAxisAngle(new T.Vector3(0,1,0),a+yaw-lag))
