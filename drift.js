@@ -14,6 +14,7 @@ function chassis(){
  side=(side*c+forward*s)*Math.exp(-h*(lock?.26:grip*(1.17+2.6*Math.exp(-v*.45)+(!gas&&!input?1:0))))
  let power=gas*(gas*f<0?16:10.8)*(lock?.12:1)
  f+=h*(power-f*(.06+.006*Math.abs(f)))
+ if(lock)side=Math.sign(side)*Math.max(0,Math.abs(side)-h*(Math.abs(f)<3?5:1.6))
  if(lock)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*6.5)
  forward=Math.min(36,Math.max(-10,f))
  const dx=h*(Math.cos(angle)*side-Math.sin(angle)*forward),dz=h*(-Math.sin(angle)*side-Math.cos(angle)*forward)
@@ -52,3 +53,4 @@ function tireFX(T,scene){
  }}
  return {draw,contact,clear(){last=[];cursor=tracks.count=0}}
 }
+
