@@ -5,23 +5,58 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const rt=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,samples:0})
 const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
-const uniforms={frame:{value:rt.texture},gain:{value:.82},time:{value:0}}
+rt.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
+const uniforms={wet:{value:true},depthTex:{value:rt.depthTexture},eyeToWorld:{value:camera.matrixWorld},invProj:{value:camera.projectionMatrixInverse},proj:{value:camera.projectionMatrix},frame:{value:rt.texture},gain:{value:.82},time:{value:0}}
 post.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,
 vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
 fragmentShader:`varying vec2 v;uniform sampler2D frame;uniform float gain,time;
+uniform bool wet;uniform sampler2D depthTex;
+uniform mat4 eyeToWorld,invProj,proj;
+vec3 cameraPoint(vec2 q){
+ vec4 h=invProj*vec4(2.*q-1.,2.*texture2D(depthTex,q).r-1.,1.);
+ return h.xyz/h.w;
+}
+float hash(vec2 x){return fract(sin(dot(mod(x,1024.),vec2(12.9898,78.233)))*43758.54);}
+float noise(vec2 x){
+ vec2 a=floor(x),b=smoothstep(vec2(0.),vec2(1.),fract(x));
+ return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);
+}
 void main(){
 vec2 p=v-.5;float r=dot(p,p);vec2 uv=.5+p*(.97+.058*r);
 vec3 c=texture2D(frame,uv).rgb;
+vec3 eye=cameraPoint(uv);
+vec3 world=(eyeToWorld*vec4(eye,1.)).xyz;
+if(wet&&abs(world.y)<.025&&abs(world.z+62.)<6.95&&eye.z>-66.){
+ vec3 n=vec3(eyeToWorld[0].y,eyeToWorld[1].y,eyeToWorld[2].y);
+ vec3 ray=reflect(normalize(eye),n);
+ float patchiness=noise(world.xz*1.6)*.57+noise(world.xz*.52)*.43;
+ float sheen=smoothstep(.22,.75,patchiness)*.49+.15;
+ float fresnel=pow(1.-abs(dot(normalize(eye),n)),3.);
+ vec3 reflected=vec3(.39,.46,.54);
+ float distanceRay=.2;
+ for(int k=0;k<23;k++){
+ distanceRay=distanceRay*1.19+.13;
+ vec3 hit=eye+ray*distanceRay;
+ vec4 q=proj*vec4(hit,1.);
+ vec2 screen=q.xy/q.w*.5+.5;
+ if(any(greaterThan(abs(screen-.5),vec2(.499))))break;
+ screen.y+=(noise(world.xz*19.)-.5)*.009;
+ float difference=cameraPoint(screen).z-hit.z;
+ if(difference>.08+distanceRay*.017&&difference<.36+distanceRay*.34){
+ reflected=texture2D(frame,screen).rgb;break;}
+ }
+ c=mix(c*.79,reflected,clamp(sheen*(.24+fresnel)*(1.-smoothstep(25.,57.,-eye.z)),0.,.74));
+}
 for(int i=1;i<=12;i++){float f=float(i);vec2 q=vec2(cos(f*2.4)*.56,sin(f*2.4))*f*.002;
 c+=clamp(texture2D(frame,uv+q).rgb-1.,0.,6.)*.002;}
 c*=gain*(1.-r*.82);
 c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
-gl_FragColor=vec4(pow(c,vec3(.4545))+.023*(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+time)*43758.54)-.5),1.);}` })))
+gl_FragColor=vec4(pow(c,vec3(.4545))+.012*(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+time)*43758.54)-.5),1.);}` })))
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1600/innerWidth));renderer.setSize(innerWidth,innerHeight);rt.setSize(canvas.width,canvas.height)}
 onresize()
 scene.background=new T.Color(0xffdfbe)
-scene.fog=new T.FogExp2(0xfad9bc,.007)
-const sky=new T.Mesh(new T.SphereGeometry(480,48,32),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;void main(){vec3 v=normalize(d);float l=max(dot(v,normalize(vec3(-1.,.37,-.34))),0.);gl_FragColor=vec4(mix(vec3(1.7,1.15,.78),vec3(.09,.24,.48),smoothstep(.0,.56,v.y))+vec3(1.,.52,.17)*(pow(l,38.)*2.+pow(l,2400.)*15.),1.);}`}))
+scene.fog=new T.FogExp2(0xc8d3df,.007)
+const sky=new T.Mesh(new T.SphereGeometry(480,48,32),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;void main(){vec3 v=normalize(d);float l=max(dot(v,normalize(vec3(-1.,.46,.60))),0.);gl_FragColor=vec4(mix(vec3(1.18,1.21,1.31),vec3(.09,.24,.48),smoothstep(.0,.56,v.y))+vec3(1.,.52,.17)*(pow(l,38.)*2.+pow(l,2400.)*15.),1.);}`}))
 scene.add(sky)
 const env=new T.Scene();env.add(sky.clone());scene.environment=new T.PMREMGenerator(renderer).fromScene(env).texture
 const sun=new T.DirectionalLight(0xffbc78,5),ambient=new T.HemisphereLight(0xc3daff,0xd1a588,.38)
@@ -42,17 +77,18 @@ scene.environment=probe.texture
 jet.rotation.y=Math.PI;jet.rotation.order='YXZ'
 const names=['BMW M4','BMW 335i','Ferrari 458 Italia','Porsche GT3 RSR','Mercedes AMG GLS','Porsche Mission E','Säde X','Korppi R','Kaira 71','Aava S']
 const keys=new Set(),pos=new T.Vector3(),clamp=T.MathUtils.clamp
-let ride,yaw,pitch,speed,turn,step=0,first=false,month=0
+const fx=tireFX(T,scene)
+let drive,lag=0,ride,yaw,pitch,speed,turn,step=0,first=false,month=0
 function enter(o){
 if(o===jet&&!month)return
 if(ride)ride.visible=true
-ride=o;speed=turn=yaw=0;pitch=-.045;first=false
+drive=chassis();lag=0;ride=o;speed=turn=yaw=0;pitch=-.045;first=false
 if(!o)pos.set(-2,0,-41)
 garage.value=''
 }
 function park(o,i){
 o.traverse(m=>{if(m.material?.metalness>.45){m.material.envMap=probe.texture;m.material.envMapIntensity=1.1}})
-cars[i]=o;o.position.set(-5+i*4.4-(i>=6?44:0),.04,-48);o.userData.label=names[i];scene.add(o)
+fx.contact(o);cars[i]=o;o.position.set(-5+i*4.4-(i>=6?44:0),.04,-48);o.userData.label=names[i];scene.add(o)
 garage.options[i+1].disabled=false}
 names.forEach((s,i)=>{garage.add(new Option((i+1)%10+'   '+s,i));garage.options[i+1].disabled=true})
 park(makeCar(T,0),0)
@@ -62,11 +98,11 @@ for(let i=0;i<5;i++)try{park(await imported(T,i),i+1)}catch(e){console.error(e);
 loadGarage()
 enter(null)
 function climate(){
-month=season.selectedIndex
+fx.clear();month=season.selectedIndex
 if(ride===jet&&!month)enter(null)
 sail.hidden=!month;coast.season(month)
 ambient.intensity=[.94,.8,.7,.62][month];sun.intensity=[3,4,5,3.8][month]
-sun.color.setHex([0xffe6cd,0xffedce,0xffdeb1,0xffb574][month])
+sun.color.setHex([0xffdebc,0xffedce,0xffdeb1,0xffb574][month])
 scene.fog.density=[.009,.006,.004,.007][month]
 season.blur()}
 season.onchange=climate;climate()
@@ -78,12 +114,17 @@ onblur=()=>keys.clear()
 onkeyup=e=>keys.delete(e.code)
 onkeydown=e=>{
 if(e.target.tagName==='SELECT')return
-keys.add(e.code);if(e.repeat)return
+if(e.code==='Space')e.preventDefault();keys.add(e.code);if(e.repeat)return
 let k=e.key.toLowerCase(),i=(+k+9)%10
 if(/^\d$/.test(k)&&cars[i])enter(cars[i])
 if(k==='j'&&month)enter(jet)
+if(k==='t'){
+ let vehicle=ride&&ride!==jet?ride:cars[0]
+ for(let x=-103;x<-35;x+=8){
+ if(cars.some(c=>c!==vehicle&&Math.hypot(c.position.x-x,c.position.z+62)<5)||coast.blocked(x,-62,2))continue
+ enter(vehicle);vehicle.position.set(x,.04,-62);vehicle.rotation.y=-Math.PI/2;fx.clear();break}}
 if(k==='h')enter(null)
-if(k==='i')help.hidden=!help.hidden
+if(k==='r')uniforms.wet.value=!uniforms.wet.value;if(k==='i')help.hidden=!help.hidden
 if(k==='v'){first=!first;yaw=pitch=0}
 if(k==='f'){
 if(ride){let p=ride.position.clone(),a=ride.rotation.y,isJet=ride===jet
@@ -105,18 +146,29 @@ let axis=(a,b)=>Number(keys.has('Key'+a))-Number(keys.has('Key'+b)),gas=axis('W'
 coast.update(t);avatar.root.visible=(!ride||ride===jet)&&!first;if(ride===jet){avatar.update(t,0);avatar.root.position.copy(jet.position);avatar.root.position.y+=.21;avatar.root.rotation.y=jet.rotation.y}
 dash.group.visible=!!ride&&ride!==jet&&first
 let p=ride?ride.position:pos
+let drift=0,lock=ride&&ride!==jet&&keys.has('Space')
 if(ride){
+if(ride===jet){
 turn=T.MathUtils.damp(turn,lr,7,dt)
-speed=clamp(speed+dt*(gas*(gas*speed<0?17:9)-speed*(keys.has('Space')?5:.28)),-8,32)
+speed=clamp(speed+dt*(gas*(gas*speed<0?17:9)-speed*.28),-8,32)
 ride.rotation.y+=dt*turn*1.6*Math.tanh(speed/6)
 let a=ride.rotation.y,x=p.x-Math.sin(a)*speed*dt,z=p.z-Math.cos(a)*speed*dt
 if(free(x,z,2)) {p.x=x;p.z=z}else speed*=-.2
+}else{
+let state=drive(dt,gas,lr,lock,!month,ride.rotation.y,(dx,dz)=>{
+ if(!free(p.x+dx,p.z+dz,1.8))return false
+ p.x+=dx;p.z+=dz;return true})
+speed=state.speed;turn=state.steer;ride.rotation.y=state.angle
+lag=T.MathUtils.damp(lag,state.slip*.66,6,dt)
+drift=clamp((Math.abs(state.side)-.85)/4+(lock?speed*.16:0),0,1)
+}
+let a=ride.rotation.y
 ride.visible=!dash.group.visible
-if(ride!==jet){dash(Math.abs(speed)*3.6,turn);for(let w of ride.userData.wheels||[]){w.wheel.rotation.x-=speed*dt*3;if(w.dir===-1)w.pivot.rotation.y=turn*.44}}
+if(ride!==jet){dash(Math.abs(speed)*3.6,turn);for(let w of ride.userData.wheels||[]){if(!lock||w.dir===-1)w.wheel.rotation.x-=speed*dt*3;if(w.dir===-1)w.pivot.rotation.y=turn*.44}}
 camera.position.copy(p)
 if(first)camera.position.add(new T.Vector3(ride===jet?0:-.34,ride===jet?1.54:1.13,.14).applyAxisAngle(new T.Vector3(0,1,0),a))
-else camera.position.add(new T.Vector3(0,2.7,6.6).applyAxisAngle(new T.Vector3(0,1,0),a+yaw))
-camera.rotation.set(first?pitch:-.29+pitch*.45,a+yaw,ride===jet?ride.rotation.z*.4:0,'YXZ')
+else camera.position.add(new T.Vector3(0,2.16,6.35+speed*.034).applyAxisAngle(new T.Vector3(0,1,0),a+yaw-lag))
+camera.rotation.set(first?pitch:-.194+pitch*.45,a+yaw-(first?0:lag),ride===jet?ride.rotation.z*.4:lag*.04,'YXZ')
 }else{
 let d=dt*(keys.has('ShiftLeft')?6:3)/Math.max(1,Math.hypot(gas,lr)),x=p.x-d*(gas*Math.sin(yaw)+lr*Math.cos(yaw)),z=p.z-d*(gas*Math.cos(yaw)-lr*Math.sin(yaw))
 if(free(x,p.z,.32))p.x=x;if(free(p.x,z,.32))p.z=z
@@ -129,14 +181,21 @@ camera.rotation.set(pitch,yaw,.009*Math.sin(step),'YXZ')
 if(!first){
 camera.position.add(new T.Vector3(0,.64,4.1).applyAxisAngle(new T.Vector3(0,1,0),yaw))
 camera.rotation.set(-.23+pitch,yaw,0,'YXZ')}}
+motor?.(!muted&&document.hasFocus()&&ride&&ride!==jet,Math.abs(speed),gas,drift,!month);fx.draw(dt,ride,drift,!month)
+camera.fov=T.MathUtils.damp(camera.fov,68+(ride&&!first?Math.min(9,Math.abs(speed)*.4):0),4,dt)
+camera.updateProjectionMatrix()
+meter.hidden=!ride
+if(ride){km.textContent=Math.round(Math.abs(speed)*3.6);mode.textContent=lock?'KÄSIJARRU':drift>.18?'LUISTO':'KM/H';meter.style.setProperty('--arc',Math.min(295,Math.abs(speed)*8.6)+'deg')}
 uniforms.gain.value=.53
 uniforms.time.value=t
-info.textContent=ride?(ride===jet?'Vesijetti':ride.userData.label)+'  /  '+Math.round(Math.abs(speed)*3.6)+' km/h':season.value+'   /   '+(cars.some(o=>pos.distanceTo(o.position)<3.8)?'F · Astu autoon':month&&pos.distanceTo(jet.position)<3.8?'F · Nouse vesijetille':'Jalan')
+info.textContent=ride?(ride===jet?'Vesijetti':ride.userData.label):season.value+'   /   '+(cars.some(o=>pos.distanceTo(o.position)<3.8)?'F · Astu autoon':month&&pos.distanceTo(jet.position)<3.8?'F · Nouse vesijetille':'Jalan')
 sun.target.position.set(Math.round(p.x),0,Math.round(p.z));sun.position.copy(sun.target.position).add(new T.Vector3(-70,32+month*6,42))
 sky.position.copy(camera.position)
 renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(post,ortho)
 requestAnimationFrame(tick)}
 tick(then)
+
+
 
 
 
