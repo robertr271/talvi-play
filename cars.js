@@ -263,7 +263,13 @@ function fittings(g,k,paint){
 function buildModel(k){
  let cfg=specs[k],root=group(emerald),body=group(root),wheelParts=[]
  let paint=new T.MeshPhysicalMaterial({color:cfg.color,metalness:.61,roughness:.22,clearcoat:1,clearcoatRoughness:.103,envMap:garageEnv,envMapIntensity:1.35,side:T.DoubleSide})
- shell(body,k,paint);fittings(body,k,paint)
+ if(k===0){
+ for(let [n,[v,f]] of Object.entries(CAR)){
+ let geo=new T.BufferGeometry;geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex(f);geo.computeVertexNormals()
+ let m={Jade:paint,Glass:glassPaint,Carbon:satinDark,Blue:mat(0x288add),LED:daytime,Tail:brakeLight,Alloy:machined,Tyre:mat(tire)}[n]
+ obj(body,geo,m)}}
+ else shell(body,k,paint)
+ fittings(body,k,paint)
  let materials=[paint,glassPaint,daytime,brakeLight,machined]
  fuse(body,satin,o=>materials.includes(o.material)?null:o.material.color)
  for(let m of materials)fuse(body,m,o=>o.material===m?new T.Color(0xffffff):null)
@@ -277,7 +283,7 @@ function buildModel(k){
  root.name=cfg.name;root.visible=false
  return {root,body,wheelParts,paint}}
 return buildModel}
-function makeCar(T,index=0){const k=[4,1,3,2][index%4],m=(makeCar.factory??=talviModels(T))(k);if(!index)m.paint.color.setHex(0x009567);m.root.visible=true;m.root.removeFromParent();m.root.scale.z=4.7/[0,4.68,4.13,4.94,4.78][k];m.root.userData.wheels=m.wheelParts;return m.root}
+function makeCar(T,index=0){const k=[0,4,1,3,2][index%5],m=(makeCar.factory??=talviModels(T))(k);if(!index)m.paint.color.setHex(0x009567);m.root.visible=true;m.root.removeFromParent();m.root.scale.z=4.7/[4.7,4.68,4.13,4.94,4.78][k];m.root.userData.wheels=m.wheelParts;return m.root}
 function cockpit(T,camera){
  const group=new T.Group(),wheel=new T.Group()
  camera.add(group);group.add(wheel)

@@ -1,0 +1,33 @@
+Talvi • Vehicle asset credits
+
+Adapted from the user-supplied Blend Swap archives. These assets have been
+triangulated, rescaled, simplified, quantized, regrouped and rematerialized.
+Wheel placement is reconstructed. Studio sets and original shaders excluded.
+
+car0.bin • BMW 335i by Mike Pan, Converted for Cycles
+https://www.blendswap.com/blends/view/87954
+CC BY 3.0. Additional fan art notice in archive prohibits commercial use.
+
+car1.bin • Ferrari 458 Italia by RainerS
+https://www.blendswap.com/blends/view/42810
+CC BY 3.0
+
+car2.bin • Porsche GT3 RSR cycles by Neubi
+https://www.blendswap.com/blends/view/50162
+Adaptation distributed under CC BY-SA 3.0. Additional fan art notice in
+archive prohibits commercial use.
+
+car3.bin • Mercedes AMG GLS
+https://www.blendswap.com/blends/view/86693
+CC0 1.0 body. Adapted wheels from Mike Pan BMW 335i above, CC BY 3.0,
+subject to the same fan art notice prohibiting commercial use.
+
+car4.bin • Porsche Mission E - Legacy Edition by Lee Rosario
+https://www.blendswap.com/blends/view/86736
+CC BY 3.0
+
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Taustarakennusten pohjat, rajattu ja yksinkertaistettu aineisto © Helsingin kaupunki 2026, KAMI, YLRE, RAVA ja MAKA. https://kartta.hel.fi/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
