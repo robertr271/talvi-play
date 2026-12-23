@@ -18,12 +18,15 @@ function chassis(){
  const max=limit/3.6,ratio=Math.min(1,Math.abs(f)/max)
  const cut=tc&&gas*f>=0?Math.min(.62,Math.abs(side)*.09+Math.abs(steer)*.08):0
  let power=gas*(gas*f<0?(winter?7.3:10.4):accel*(1-.64*ratio)*(1-cut))*(lock?.12:1)
+  // Only the engine is speed-limited. Never clip a collision impulse to reverse gear speed.
+ if(power<0&&f<0)power*=Math.min(1,Math.max(0,10+f))
+ if(power>0&&f>=max)power=0
  f*=Math.exp(-depth*.38*h)
  f+=h*(power*(recovery>0?.16:1)-Math.sign(f)*accel*.345*ratio*ratio)
  if(!gas||recovery>0)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*(recovery>0?2.45:.7))
  if(lock)side=Math.sign(side)*Math.max(0,Math.abs(side)-h*(Math.abs(f)<3?5:1.6))
  if(lock)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*6.5)
- forward=Math.min(max,Math.max(-10,f))
+ forward=f
  const dx=h*(Math.cos(angle)*side-Math.sin(angle)*forward),dz=h*(-Math.sin(angle)*side-Math.cos(angle)*forward)
  const hit=move(dx,dz,angle,angle-da)
  if(hit!==true){
@@ -32,7 +35,7 @@ function chassis(){
  const vx=dx/h,vz=dz/h
  const approach=Math.max(0,-(nx*vx+nz*vz+lever*spin))
  if(approach>impact){impact=approach;contact=hit}
- const restitution=approach>2?.155+.085*Math.min(1,approach/17):0
+ const restitution=approach>2?(.155+.085*Math.min(1,approach/17))/(1+.0115*Math.max(0,approach-25)):0
  const impulse=(1+restitution)*approach/(1+lever*lever/inertia)
  // Side friction removes a bounded amount of speed, leaving a glancing hit free to slide.
  const along=vx*nz-vz*nx
