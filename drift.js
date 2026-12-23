@@ -1,14 +1,15 @@
 // Local longitudinal and lateral velocities in metres per second.
 function chassis(){
- let forward=0,side=0,spin=0,steer=0
+ let forward=0,side=0,spin=0,steer=0,recovery=0
  return function advance(dt,gas,input,lock,winter,angle,move,depth=0){
- let impact=0
+ let impact=0,contact=null
  const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
  for(let j=0;j<n;j++){
  const v=Math.hypot(forward,side),grip=winter?.92:1.28
  steer+=(input-steer)*(1-Math.exp(-11*h))
  let target=steer*Math.tanh(forward/3.6)*(lock?2.45:1.48)/(1+v*.013)
- spin+=(target-spin)*(1-Math.exp(-h*(lock?6:8)))
+ recovery=Math.max(0,recovery-h)
+ spin+=(target-spin)*(1-Math.exp(-h*(recovery>0?2.45:lock?6:8)))
  const da=spin*h,c=Math.cos(da),s=Math.sin(da)
  angle+=da
  let f=forward*c-side*s
@@ -16,7 +17,8 @@ function chassis(){
  side*=Math.exp(-depth*.6*h)
  let power=gas*(gas*f<0?16:10.8)*(lock?.12:1)
  f*=Math.exp(-depth*.38*h)
- f+=h*(power-f*(.06+.006*Math.abs(f)))
+ f+=h*(power*(recovery>0?.16:1)-f*(.06+.006*Math.abs(f)))
+ if(!gas||recovery>0)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*(recovery>0?2.45:.7))
  if(lock)side=Math.sign(side)*Math.max(0,Math.abs(side)-h*(Math.abs(f)<3?5:1.6))
  if(lock)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*6.5)
  forward=Math.min(36,Math.max(-10,f))
@@ -24,17 +26,24 @@ function chassis(){
  const hit=move(dx,dz,angle,angle-da)
  if(hit!==true){
  angle-=da
- const nx=hit.nx,nz=hit.nz
- const vx=dx/h,vz=dz/h,vn=Math.min(0,nx*vx+nz*vz)
- impact=Math.max(impact,-vn)
- const bounce=vn< -2?.16:0,loss=1-Math.min(.28,Math.abs(vn)*.021)
- const tx=(vx-vn*nx)*loss-vn*nx*bounce,tz=(vz-vn*nz)*loss-vn*nz*bounce
+ const {nx,nz,lever=0,inertia=2.2}=hit
+ const vx=dx/h,vz=dz/h
+ const approach=Math.max(0,-(nx*vx+nz*vz+lever*spin))
+ if(approach>impact){impact=approach;contact=hit}
+ const restitution=approach>2?.12+.075*Math.min(1,approach/17):0
+ const impulse=(1+restitution)*approach/(1+lever*lever/inertia)
+ // Side friction removes a bounded amount of speed, leaving a glancing hit free to slide.
+ const along=vx*nz-vz*nx
+ const friction=Math.sign(along)*Math.min(Math.abs(along),impulse*.24)
+ const tx=vx+impulse*nx-friction*nz,tz=vz+impulse*nz+friction*nx
  forward=-Math.sin(angle)*tx-Math.cos(angle)*tz
  side=Math.cos(angle)*tx-Math.sin(angle)*tz
- spin*=.23
+ spin=Math.max(-4.1,Math.min(4.1,spin+impulse*lever/inertia))
+ if(approach>3)recovery=Math.max(recovery,Math.min(.52,approach*.028))
+ if(approach<.1)spin*=.86
  }
  }
- return {impact,angle,steer,forward,speed:Math.hypot(forward,side),side,slip:Math.atan2(side,Math.abs(forward)+1),spin}
+ return {impact,contact,angle,steer,forward,speed:Math.hypot(forward,side),side,slip:Math.atan2(side,Math.abs(forward)+1),spin}
  }
 }
 function tireFX(T,scene){
@@ -67,4 +76,5 @@ function tireFX(T,scene){
  }}
  return {draw,contact,clear(){last=[];cursor=tracks.count=0}}
 }
+
 

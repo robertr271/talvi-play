@@ -26,7 +26,7 @@ vec2 p=v-.5;float r=dot(p,p);vec2 uv=.5+p*(.97+.058*r);
 vec3 c=texture2D(frame,uv).rgb;
 vec3 eye=cameraPoint(uv);
 vec3 world=(eyeToWorld*vec4(eye,1.)).xyz;
-if(wet&&abs(world.y)<.025&&((abs(world.x+186.)<76.&&abs(world.z+226.)<48.&&(abs(world.z+226.)>32.||abs(world.x+186.)>60.))||(world.z< -62.&&world.z> -194.&&(abs(world.x+342.)<7.9||abs(world.x+254.)<7.9||abs(world.z+186.)<7.9&&abs(world.x+298.)<44.))||abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
+if(wet&&abs(world.y)<.025&&((world.x< -247.&&world.z< -58.&&world.y>.003)||(abs(world.x+186.)<76.&&abs(world.z+226.)<48.&&(abs(world.z+226.)>32.||abs(world.x+186.)>60.))||(world.z< -62.&&world.z> -194.&&(abs(world.x+342.)<7.9||abs(world.x+254.)<7.9||abs(world.z+186.)<7.9&&abs(world.x+298.)<44.))||abs(world.z+62.)<6.95||(world.x< -125.&&abs(world.z-10.)<6.95))&&eye.z>-66.){
  vec3 n=vec3(eyeToWorld[0].y,eyeToWorld[1].y,eyeToWorld[2].y);
  vec3 ray=reflect(normalize(eye),n);
  float patchiness=noise(world.xz*1.6)*.57+noise(world.xz*.52)*.43;
@@ -92,6 +92,8 @@ function toggleHUD(){instructions(!document.body.classList.contains('minimal'))}
 guide.onclick=meter.onclick=toggleHUD
 canvas.ondblclick=()=>{if(!ride)instructions(false)}
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)instructions(false)})
+const atlas=cityAtlas(espa.west.routes)
+document.getElementById('mapButton').onclick=e=>{e.currentTarget.blur();atlas.toggle()}
 const resolveMove=trafficContact(cars,coast,espa)
 let shock=0,rollBody=0,nose=0,lastCrash=-1
 const probe=new T.WebGLCubeRenderTarget(128,{type:rt.texture.type,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -105,8 +107,18 @@ const names=['BMW M4','BMW 335i','Ferrari 458 Italia','Porsche GT3 RSR','Mercede
 const keys=new Set(),pos=new T.Vector3(),clamp=T.MathUtils.clamp
 const fx=tireFX(T,scene)
 let drive,lag=0,ride,yaw,pitch,speed,turn,step=0,first=false,month=0
+let lastCar=null
+function returnHome(car){
+ repairBody(car);car.position.copy(car.userData.home)
+ car.rotation.set(0,0,0)
+ car.visible=true
+ car.userData.brakes(false)
+ for(const w of car.userData.wheels){w.pivot.rotation.set(0,0,0);w.wheel.rotation.x=0}
+}
 function enter(o){
 if(o===jet&&!month)return
+if(o&&lastCar&&lastCar!==o){returnHome(lastCar);lastCar=null}
+if(o&&o!==jet)lastCar=o
 if(ride){ride.visible=true;ride.userData.brakes?.(false)}
 rollBody=nose=shock=0;drive=chassis();lag=0;ride=o;street.hidden=!ride||ride===jet;speed=turn=yaw=0;pitch=-.045;first=false
 if(!o)pos.set(-2,0,-41)
@@ -123,7 +135,7 @@ const lamps=[]
  m.material=mat.clone();lamps.push(m.material)
  }})
  o.userData.brakes=on=>{for(let m of lamps)if(m.emissive)m.emissiveIntensity=on?6:.42;else m.color.setRGB(on?3:.58,on?.045:.012,.025)}
- fx.contact(o);cars[i]=o;o.position.set(-5+i*4.4-(i>=6?44:0),.04,-48);o.userData.label=names[i];scene.add(o)
+ fx.contact(o);cars[i]=o;o.position.set(-5+i*4.4-(i>=6?44:0),.04,-48);o.userData.home=o.position.clone();o.userData.label=names[i];scene.add(o)
 garage.options[i+1].disabled=false}
 names.forEach((s,i)=>{garage.add(new Option((i+1)%10+'   '+s,i));garage.options[i+1].disabled=true})
 park(makeCar(T,0),0)
@@ -149,11 +161,17 @@ onblur=()=>keys.clear()
 onkeyup=e=>keys.delete(e.code)
 street.onclick=()=>{street.blur();window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT',key:'t'}));keys.delete('KeyT')}
 onkeydown=e=>{
+if(e.code==='KeyP'&&!e.repeat&&e.target.tagName!=='SELECT'){e.preventDefault();atlas.toggle();return}
+if(atlas.open)return
 if(e.target.tagName==='SELECT'||e.target.tagName==='BUTTON'&&e.code==='Space')return
 if(e.code==='Space')e.preventDefault();keys.add(e.code);if(e.repeat)return
 let k=e.key.toLowerCase(),i=(+k+9)%10
 if(/^\d$/.test(k)&&cars[i])enter(cars[i])
 if(k==='j'&&month)enter(jet)
+if(k==='k'){
+ const o=ride&&ride!==jet?ride:cars[0]
+ for(let x=-795;x>=-840;x-=7)if(!cars.some(c=>c!==o&&Math.hypot(c.position.x-x,c.position.z+342)<5)){
+ enter(o);o.position.set(x,.04,-342);o.rotation.y=-.31;pitch=.56;fx.clear();break}}
 if(k==='b'){
  const o=ride&&ride!==jet?ride:cars[0]
  for(let x=-197;x>=-239;x-=7)if(!cars.some(c=>c!==o&&Math.hypot(c.position.x-x,c.position.z+186)<5)){
@@ -191,11 +209,13 @@ return !cars.some(o=>o!==ride&&Math.hypot(o.position.x-x,o.position.z-z)<1.9+r)}
 let then=performance.now()
 function tick(now){
 let dt=Math.min(.05,(now-then)/1000),t=now*.001;then=now
+if(atlas.open){motor?.(false,0,0,0,false);requestAnimationFrame(tick);return}
 let axis=(a,b)=>Number(keys.has('Key'+a))-Number(keys.has('Key'+b)),gas=axis('W','S'),lr=axis('A','D')
 coast.update(t);avatar.root.visible=(!ride||ride===jet)&&!first;if(ride===jet){avatar.update(t,0);avatar.root.position.copy(jet.position);avatar.root.position.y+=.21;avatar.root.rotation.y=jet.rotation.y}
 dash.group.visible=!!ride&&ride!==jet&&first
 let p=ride?ride.position:pos
-district.textContent=p.z< -258&&p.x> -264?'HELSINKI / HALLITUSKATU':p.z< -194&&p.x> -126?'HELSINKI / SNELLMANINKATU':p.z< -194&&p.x> -246?'HELSINKI / SENAATINTORI':p.z< -194?'HELSINKI / UNIONINKATU':p.z< -175?'HELSINKI / ALEKSANTERINKATU':p.z< -69&&p.x< -125?(p.x< -298?'HELSINKI / FABIANINKATU':'HELSINKI / UNIONINKATU'):p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
+espa.west.tick()
+district.textContent=(p.x< -658||p.x< -352&&p.z< -69||p.x< -245&&p.z< -196||Math.abs(p.x+562)<11&&p.z< -62)?'HELSINKI / '+espa.west.district(p.x,p.z).toLocaleUpperCase('fi'):p.z< -258&&p.x> -264?'HELSINKI / HALLITUSKATU':p.z< -194&&p.x> -126?'HELSINKI / SNELLMANINKATU':p.z< -194&&p.x> -246?'HELSINKI / SENAATINTORI':p.z< -194?'HELSINKI / UNIONINKATU':p.z< -175?'HELSINKI / ALEKSANTERINKATU':p.z< -69&&p.x< -125?(p.x< -298?'HELSINKI / FABIANINKATU':'HELSINKI / UNIONINKATU'):p.x< -125?'HELSINKI / ESPLANADI':'HELSINKI / KAUPPATORI'
 let depth=!month&&ride&&ride!==jet?Math.max(...[-1.45,0,1.45].map(d=>espa.depth(p.x+d*Math.sin(ride.rotation.y),p.z+d*Math.cos(ride.rotation.y)))):0
 let drift=0,lock=ride&&ride!==jet&&keys.has('Space')
 if(ride){
@@ -208,13 +228,17 @@ if(free(x,z,2)) {p.x=x;p.z=z}else speed*=-.2
 }else{
 let state=drive(dt,gas,lr,lock,!month,ride.rotation.y,(dx,dz,a,old)=>resolveMove(ride,dx,dz,a,old),depth)
 shock=Math.max(shock*Math.exp(-dt*8),Math.min(1,state.impact/14))
-if(state.impact>2&&t-lastCrash>.22){if(!muted)motor?.bump?.(state.impact);lastCrash=t}
+if(state.impact>2&&t-lastCrash>.22){dentBody(ride,state);if(!muted)motor?.bump?.(state.impact);lastCrash=t}
 rollBody=T.MathUtils.damp(rollBody,clamp(state.spin*state.forward*.0019,-.045,.045),6,dt)
 nose=T.MathUtils.damp(nose,clamp((state.speed-speed)/Math.max(.001,dt)*.0015,-.05,.022),8,dt)
 for(let w of ride.userData.wheels){
- const roll=state.forward-state.spin*w.pivot.position.x
+ const roll=state.forward+state.spin*w.pivot.position.x
  if(!lock||w.dir===-1)w.wheel.rotation.x-=roll*dt/(w.radius||w.pivot.position.y)
- if(w.dir===-1)w.pivot.rotation.y=state.steer*.42
+ if(w.dir===-1){
+  const steer=state.steer*.39
+  const toe=Math.atan2(Math.sin(steer),Math.cos(steer)+w.pivot.position.x*Math.sin(steer)/2.75)
+  w.pivot.rotation.set(0,toe,0)
+ }
 }
 ride.userData.brakes(lock||gas*state.forward<-.5)
 speed=state.speed;turn=state.steer;ride.rotation.y=state.angle
@@ -258,6 +282,7 @@ sky.position.copy(camera.position)
 renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(post,ortho)
 requestAnimationFrame(tick)}
 tick(then)
+
 
 
 

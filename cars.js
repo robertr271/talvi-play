@@ -283,7 +283,7 @@ function buildModel(k){
  root.name=cfg.name;root.visible=false
  return {root,body,wheelParts,paint}}
 return buildModel}
-function makeCar(T,index=0){const k=[0,4,1,3,2][index%5],m=(makeCar.factory??=talviModels(T))(k);if(!index)m.paint.color.setHex(0x009567);m.root.visible=true;m.root.removeFromParent();m.root.scale.z=4.7/[4.7,4.68,4.13,4.94,4.78][k];m.root.userData.wheels=m.wheelParts;return m.root}
+function makeCar(T,index=0){const k=[0,4,1,3,2][index%5],m=(makeCar.factory??=talviModels(T))(k);if(!index)m.paint.color.setHex(0x009567);m.root.visible=true;m.root.removeFromParent();const stretch=4.7/[4.7,4.68,4.13,4.94,4.78][k];m.body.scale.z=stretch;for(let w of m.wheelParts)w.pivot.position.z*=stretch;m.root.userData.wheels=m.wheelParts;return m.root}
 function cockpit(T,camera){
  const group=new T.Group(),wheel=new T.Group()
  camera.add(group);group.add(wheel)

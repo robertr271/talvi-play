@@ -23,7 +23,7 @@ function rigWheels(T,group,index){
  let k=root(i);if(tags[k]===0)continue
  const x=points[i*3],y=points[i*3+1],z=points[i*3+2]
  const id=(x>0?2:0)+(z>0?1:0),w=wheels[id],p=w.pivot.position
- const inside=Math.abs(x-p.x)<(index===1?.29:.236)&&Math.hypot(y-p.y,z-p.z)<w.radius+.015
+ const inside=Math.abs(x-p.x)<(index===1?.29:.236)&&Math.hypot(y-p.y,z-p.z)<w.radius+(index===1&&w.dir<0?.06:.015)
  tags[k]=inside&&(tags[k]<0||tags[k]===id+1)?id+1:0}
  const sets=[[],[],[],[],[]]
  for(let i=0;i<tri.length;i++)sets[tags[root(tri[i])]].push(tri[i])
@@ -39,5 +39,15 @@ function rigWheels(T,group,index){
  part.setAttribute('normal',new T.Float32BufferAttribute(normals,3));part.setIndex(indices)
  const piece=new T.Mesh(part,mesh.material);piece.castShadow=piece.receiveShadow=true;w.wheel.add(piece)
  }}
+ // The Ferrari archive bakes steering into the front tyre vertices.
+ // Use the straight assembly of the matching side on an independent upright hub.
+ if(index===1)for(const front of wheels.filter(w=>w.dir<0)){
+  const rear=wheels.find(w=>w.side===front.side&&w.dir>0)
+  front.wheel.clear()
+  const straight=rear.wheel.clone()
+  straight.scale.set(.94,front.radius/rear.radius,front.radius/rear.radius)
+  front.wheel.add(straight)
+  front.pivot.position.x=front.side*.839
+ }
  group.userData.wheels=wheels
 }

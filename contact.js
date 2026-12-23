@@ -13,7 +13,16 @@ function separation(a,b){
  if(overlap<=0)return null
  if(overlap<min){min=overlap;nx=projection<0?-x:x;nz=projection<0?-z:z}
  }
- return {nx,nz,min}
+ // Project the overlap onto the contact tangent. A centred collision has no torque.
+ const tx=nz,tz=-nx
+ const extent=q=>q.w*Math.abs(q.axes[0][0]*tx+q.axes[0][1]*tz)+q.l*Math.abs(q.axes[1][0]*tx+q.axes[1][1]*tz)
+ const offset=-dx*tx-dz*tz,ra=extent(a),rb=extent(b)
+ const tangent=(Math.max(-ra,offset-rb)+Math.min(ra,offset+rb))*.5
+ const lateral=nx*a.axes[0][0]+nz*a.axes[0][1]
+ const longitudinal=nx*a.axes[1][0]+nz*a.axes[1][1]
+ const lever=a.w*Math.sign(lateral)*longitudinal-a.l*Math.sign(longitudinal)*lateral
+ const blend=Math.min(1,Math.min(Math.abs(lateral),Math.abs(longitudinal))*7)
+ return {nx,nz,min,lever:-tangent*(1-blend)+lever*blend}
 }
 function trafficContact(cars,coast,espa){
  const fixtures=[...coast.blocked.rects.map(([x,z,w,d])=>footprint(x,z,0,w/2,d/2)),
@@ -47,8 +56,17 @@ function trafficContact(cars,coast,espa){
  for(let u of [-width,width])for(let v of [-length,length,0]){
  let px=x+q.axes[0][0]*u+q.axes[1][0]*v,pz=z+q.axes[0][1]*u+q.axes[1][1]*v
  if(!outside(px,pz))continue
- for(let [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]])if(!outside(px+nx*.65,pz+nz*.65))return {nx,nz,min:.03}
- return {nx:0,nz:pz<0?1:-1,min:.03}
+ // Estimate the inward normal even on diagonal roads and rounded ends.
+ let nx=0,nz=0
+ for(let i=0;i<16;i++){
+  const t=i*Math.PI/8,ux=Math.cos(t),uz=Math.sin(t)
+  if(!outside(px+ux*.72,pz+uz*.72)){nx+=ux;nz+=uz}
+ }
+ const length=Math.hypot(nx,nz)
+ if(length<.01)return {nx:0,nz:pz<0?1:-1,min:.03,lever:0}
+ nx/=length;nz/=length
+ const glancing=Math.min(1,8*Math.min(Math.abs(nx*q.axes[0][0]+nz*q.axes[0][1]),Math.abs(nx*q.axes[1][0]+nz*q.axes[1][1])))
+ return {nx,nz,min:.03,lever:((pz-z)*nx-(px-x)*nz)*glancing}
  }
  return null
  }
@@ -56,10 +74,55 @@ function trafficContact(cars,coast,espa){
  let p=car.position,x=p.x+dx,z=p.z+dz
  let hit=obstacle(car,x,z,angle)
  if(!hit){p.x=x;p.z=z;return true}
+ hit.inertia=(car.userData.bounds.width**2+car.userData.bounds.length**2)/3
  const {nx,nz}=hit
  let vn=Math.min(0,dx*nx+dz*nz)
  x=p.x+(dx-vn*nx)*.91;z=p.z+(dz-vn*nz)*.91
  if(!obstacle(car,x,z,previous)){p.x=x;p.z=z}
  return hit
  }
+}
+
+// Deform bodywork in local space, preserving tyre geometry and shared source meshes.
+function dentBody(car,state){
+ if(state.impact<5||!state.contact)return
+ const {nx,nz,lever}=state.contact
+ const c=Math.cos(state.angle),s=Math.sin(state.angle)
+ const x=c*nx-s*nz,z=s*nx+c*nz
+ const {width:w,length:l}=car.userData.bounds
+ const depth=Math.min(.29,(state.impact-4)*.015)
+ const dents=car.userData.dents??=new Map()
+ const v=new THREE.Vector3()
+ const excluded=new Set(car.userData.wheels.map(w=>w.pivot))
+ for(const child of car.children){
+ if(excluded.has(child))continue
+ child.traverse(mesh=>{
+ if(!mesh.isMesh||mesh.material.map&&mesh.material.transparent)return
+ if(!dents.has(mesh)){
+  const rel=new THREE.Matrix4()
+  for(let o=mesh;o!==car;o=o.parent){o.updateMatrix();rel.premultiply(o.matrix)}
+  dents.set(mesh,{original:mesh.geometry,rel,back:rel.clone().invert()})
+  mesh.geometry=mesh.geometry.clone()
+ }
+ const {original,rel,back}=dents.get(mesh),geo=mesh.geometry,p=geo.attributes.position
+ let modified=false
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(original.attributes.position,i).applyMatrix4(rel)
+  if(v.y>1.16||v.y<.03)continue
+  const gap=l*Math.abs(z)+w*Math.abs(x)+v.x*x+v.z*z
+  const offset=v.z*x-v.x*z-lever
+  const falloff=Math.max(0,1-Math.max(gap,0)/.85)*Math.max(0,1-offset*offset/2.5)*Math.min(1,(1.16-v.y)*3)
+  if(falloff<=0)continue
+  const amt=depth*falloff
+  v.x+=x*amt;v.z+=z*amt;v.y+=amt*(.14+.15*Math.sin(v.x*13+v.z*7))
+  v.applyMatrix4(back)
+  p.setXYZ(i,v.x,v.y,v.z);modified=true
+ }
+ if(modified){p.needsUpdate=true;geo.computeVertexNormals()}
+ })
+ }
+}
+function repairBody(car){
+ for(const [mesh,{original}] of car.userData.dents||[]){mesh.geometry.dispose();mesh.geometry=original}
+ car.userData.dents?.clear()
 }
