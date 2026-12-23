@@ -5,12 +5,12 @@ function mesh(g,m,x,y,z,parent=scene){
  const a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);a.receiveShadow=true;return a
 }
 const clock={value:0}
-const sea=mesh(new T.PlaneGeometry(1800,3000),new T.ShaderMaterial({
- uniforms:{t:clock},vertexShader:`
+const sea=mesh(new T.PlaneGeometry(3000,3000),new T.ShaderMaterial({
+ uniforms:{t:clock,light:daylight},vertexShader:`
  varying vec3 p;
  void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}
  `,fragmentShader:`
- uniform float t; varying vec3 p;
+ uniform float t,light; varying vec3 p;
  void main(){
  vec3 v=normalize(cameraPosition-p);vec2 q=p.xz;vec2 n=vec2(0.);
  float f=1.;
@@ -22,7 +22,7 @@ const sea=mesh(new T.PlaneGeometry(1800,3000),new T.ShaderMaterial({
  vec3 r=reflect(-v,normalize(vec3(n.x,1.,n.y)));
  float sun=pow(max(0.,dot(r,normalize(vec3(.81,.18,-.56)))),360.);
  vec3 col=mix(vec3(.021,.076,.092),vec3(.62,.68,.77),pow(1.-abs(v.y),4.)*.83);
- gl_FragColor=vec4(col+vec3(6.,3.2,1.1)*sun+.18*r.y,1.);
+ gl_FragColor=vec4((col+vec3(6.,3.2,1.1)*sun+.18*r.y)*(.08+.92*light),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`}),0,-.42,1499);sea.rotation.x=-Math.PI/2

@@ -24,7 +24,7 @@ for(let x of links)for(let z of [-62,10])for(let j=-6;j<=6;j++)part(x+10,.026,z+
 for(let s of [-1,1]){
  let z=s<0?-72:21
  for(let x=-650;x<-128;x+=22){
- if(s<0&&(crossings.includes(x)||x===-562))continue
+ if(s>0&&x>=-166||s<0&&(crossings.includes(x)||x===-562))continue
  let h=15+Math.floor(rand()*3)*3.2,c=[0xc9a478,0xcac1ae,0xb39380,0xcabda0,0x939fa1][Math.floor(rand()*5)]
  part(x,h/2,z+s*8,21.95,h,16,c)
  for(let y of [.5,4,h-.5,h])part(x,y,z,22,.32,.55,0xded5bf)
@@ -44,9 +44,10 @@ for(let s of [-1,1]){
 // North loop. Recessed windows, ground-floor shops and cornices.
 for(let x of crossings)for(let sign of [-1,1])for(let i=0;i<5;i++){
  let z=-80-21.7*i,w=x+sign*11.3,h=17+Math.floor(rand()*3)*3
- part(w+sign*10,h/2,z,20,h,21.6,[0xc5ac91,0xcca875,0xcac1b2,0xd3c5a6,0xc29881][i])
+ part(w+sign*10,h/2,z,20,h,i===0?16:21.6,[0xc5ac91,0xcca875,0xcac1b2,0xd3c5a6,0xc29881][i])
  for(let y of [4,h-.6,h])part(w,y,z,.8,.39,21.7,0xf2e5cf)
  for(let j=-3;j<=3;j++){
+ if(i===0&&j===3)continue
  let b=z+3*j
  shops.add(w-sign*.31,b,-sign*Math.PI/2);part(w-sign*.12,2,b,.29,3.8,2.77,0x293f4c)
  for(let y=6;y<h-1;y+=3.1){
@@ -121,4 +122,3 @@ outside(x,z,r=0){if(west.contains(x,z,r))return false;if(x> -264+r&&x< -109-r&&z
 depth(x,z){if(x< -657||z< -70&&x< -265)return 0;if(x> -246&&x< -126&&z> -258&&z< -194)return .24;if(z< -55||z>3&&x<-125||near(x)&&x< -125)return 0
 return Math.abs(z+54)<1.2||x< -125&&Math.abs(z-2)<1.2?1:x< -125?.62:.32}}
 }
-

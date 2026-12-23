@@ -30,27 +30,29 @@ function trafficContact(cars,coast,espa){
  for(let x of [-342,-254])for(let z=-165;z<-85;z+=20)for(let s of [-1,1])fixtures.push(footprint(x+s*9,z,0,.09,.09))
  for(let i=0;i<8;i++)fixtures.push(footprint(19+i*9,43,0,.34,.23))
  function outside(x,z){
+ if(espa.extension?.contains(x,z,0))return false
  if(x< -125||z< -170)return espa.outside(x,z)
  return x>124||z< -69||z>0&&!(x>15&&x<89&&z<44||x> -82&&x< -70&&z<30)
  }
  function obstacle(car,x,z,a){
  let {width,length}=car.userData.bounds
  let q=footprint(x,z,a,width,length)
+ if(espa.tram){const t=espa.tram.position,hit=separation(q,footprint(t.x,t.z,0,12.06,1.26));if(hit)return hit}
  for(let other of cars){
  if(!other||car===other)continue
  let p=other.position
- if(Math.abs(p.x-x)>6||Math.abs(p.z-z)>6)continue
+ if(Math.abs(p.x-x)>15||Math.abs(p.z-z)>15)continue
  let {width:w,length:l}=other.userData.bounds
  let hit=separation(q,footprint(p.x,p.z,other.rotation.y,w,l))
  if(hit)return hit
  }
  for(const [a,b,w,d] of espa.solids||[]){
- if(!w||Math.abs(x-a)>4+w/2||Math.abs(z-b)>4+d/2)continue
+ if(!w||Math.abs(x-a)>length+width+w/2||Math.abs(z-b)>length+width+d/2)continue
  const hit=separation(q,footprint(a,b,0,w/2,d/2))
  if(hit)return hit
  }
  for(let f of fixtures){
- if(Math.abs(x-f.x)>4+f.w||Math.abs(z-f.z)>4+f.l)continue
+ if(Math.abs(x-f.x)>length+width+f.w||Math.abs(z-f.z)>length+width+f.l)continue
  let hit=separation(q,f);if(hit)return hit
  }
  for(let u of [-width,width])for(let v of [-length,length,0]){
@@ -77,7 +79,7 @@ function trafficContact(cars,coast,espa){
  hit.inertia=(car.userData.bounds.width**2+car.userData.bounds.length**2)/3
  const {nx,nz}=hit
  let vn=Math.min(0,dx*nx+dz*nz)
- x=p.x+(dx-vn*nx)*.91;z=p.z+(dz-vn*nz)*.91
+ x=p.x+(dx-vn*nx)*.98;z=p.z+(dz-vn*nz)*.98
  if(!obstacle(car,x,z,previous)){p.x=x;p.z=z}
  return hit
  }

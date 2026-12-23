@@ -11,8 +11,8 @@ function motorSound(){
  const grit=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),tires=ctx.createGain()
  grit.buffer=noise;grit.loop=true;filter.type='bandpass';filter.Q.value=1.6
  tires.gain.value=0;grit.connect(filter);filter.connect(tires);tires.connect(master);grit.start()
- function update(active,v,gas,slip,winter){
- let t=ctx.currentTime,gear=Math.floor(v/11),freq=39+v*7.7/(1+gear*.37)+Math.abs(gas)*14
+ function update(active,v,gas,slip,winter,rpm){
+ let t=ctx.currentTime,freq=32+(rpm||850)/42+Math.abs(gas)*9
  pipes.forEach((o,i)=>o.frequency.setTargetAtTime(freq*[1,1.51,2,3.012][i],t,.087))
  engine.gain.setTargetAtTime(active?.23+.38*Math.abs(gas):0,t,.09)
  filter.frequency.setTargetAtTime((winter?710:1180)+slip*540,t,.04)

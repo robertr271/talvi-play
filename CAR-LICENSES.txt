@@ -31,3 +31,25 @@ CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
 
 Taustarakennusten pohjat, rajattu ja yksinkertaistettu aineisto © Helsingin kaupunki 2026, KAMI, YLRE, RAVA ja MAKA. https://kartta.hel.fi/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+car5.bin • Realistic new 2020 Porsche 911 Carrera 4S 992 with materials
+by remicouturier, https://blendswap.com/blend/22721
+CC BY-NC 3.0 https://creativecommons.org/licenses/by-nc/3.0/
+Noncommercial use only.
+
+car6.bin • BMW M3 E46 by BlenderCentral
+https://www.blendswap.com/blends/view/70580
+Adaptation distributed under CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+Straight front wheel assemblies adapted from the same model's rear wheels.
+
+car7.bin • Audi R8 LMS
+https://www.blendswap.com/blends/view/91200
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+car8.bin • Transit Bus | Two Service Doors by KurtisC
+https://blendswap.com/blend/24696
+CC BY https://creativecommons.org/licenses/by/4.0/
+
+Vehicles 5–8 are simplified, rescaled and rematerialized adaptations with
+new independent wheel pivots. Source scenes and original rigs omitted.

@@ -2,6 +2,7 @@ function quay(T,scene,box){
 const sea=shore(scene,T,box),blocked=market(scene,T,box)
 let v=[],colors=[]
 for(let [id,h,p] of blocks){
+if(p.some(([x,z])=>x>1164&&z>0||z>145))continue
 if(p.some(([x,z])=>x<800&&z<24&&z> -480))continue
 if(p.some(([x,z])=>x>745&&x<990&&z> -300&&z< -80))continue
 if(p.some(([x,z])=>x>645&&x<850&&z> -170&&z<40))continue
@@ -28,7 +29,7 @@ for(let i=0;i<a.data.length;i+=4){let n=Math.random()*47-23;for(let j=0;j<3;j++)
 g.putImageData(a,0,0)
 let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...scale);t.anisotropy=8
 return new T.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.025,roughness:road?.34:.75})}
-let snow=surface('#d6e0e9',[22,6]),stone=surface('#918779',[22,6]),ice=box(0,-.52,174,850,.24,350,surface('#a2bac9',[34,15]))
+let snow=surface('#d6e0e9',[22,6]),stone=surface('#918779',[22,6]),ice=box(0,-.55,750,3000,.24,1600,surface('#a2bac9',[34,15]))
 let ground=[box(0,-.56,-64,540,1,128,snow),box(52,-.54,22,74,1,44,snow),box(-76,-.54,15,12,1,30,snow),box(-165,-.54,55,92,1,110,snow)]
 box(0,-.06,-62,450,.12,14,surface('#525355',[28,1],true))
 let stripes=[]

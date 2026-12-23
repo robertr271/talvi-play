@@ -1,13 +1,13 @@
 // Local longitudinal and lateral velocities in metres per second.
 function chassis(){
  let forward=0,side=0,spin=0,steer=0,recovery=0
- return function advance(dt,gas,input,lock,winter,angle,move,depth=0){
+ return function advance(dt,gas,input,lock,winter,angle,move,depth=0,limit=250,tc=false,accel=8.5){
  let impact=0,contact=null
- const n=Math.max(1,Math.ceil(dt*120)),h=dt/n
+ const n=Math.max(1,Math.ceil(dt*Math.max(120,Math.abs(forward)*4))),h=dt/n
  for(let j=0;j<n;j++){
- const v=Math.hypot(forward,side),grip=winter?.92:1.28
+ const v=Math.hypot(forward,side),grip=(winter?.92:1.28)*(tc?2.45:1)
  steer+=(input-steer)*(1-Math.exp(-11*h))
- let target=steer*Math.tanh(forward/3.6)*(lock?2.45:1.48)/(1+v*.013)
+ let target=steer*Math.tanh(forward/3.6)*(lock?2.45:tc?1.12:1.48)/(1+v*.013+Math.max(0,v-27)**2*.00074)
  recovery=Math.max(0,recovery-h)
  spin+=(target-spin)*(1-Math.exp(-h*(recovery>0?2.45:lock?6:8)))
  const da=spin*h,c=Math.cos(da),s=Math.sin(da)
@@ -15,13 +15,15 @@ function chassis(){
  let f=forward*c-side*s
  side=(side*c+forward*s)*Math.exp(-h*(lock?.26:grip*(1.17+2.6*Math.exp(-v*.45)+(!gas&&!input?1:0))))
  side*=Math.exp(-depth*.6*h)
- let power=gas*(gas*f<0?16:10.8)*(lock?.12:1)
+ const max=limit/3.6,ratio=Math.min(1,Math.abs(f)/max)
+ const cut=tc&&gas*f>=0?Math.min(.62,Math.abs(side)*.09+Math.abs(steer)*.08):0
+ let power=gas*(gas*f<0?(winter?7.3:10.4):accel*(1-.64*ratio)*(1-cut))*(lock?.12:1)
  f*=Math.exp(-depth*.38*h)
- f+=h*(power*(recovery>0?.16:1)-f*(.06+.006*Math.abs(f)))
+ f+=h*(power*(recovery>0?.16:1)-Math.sign(f)*accel*.345*ratio*ratio)
  if(!gas||recovery>0)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*(recovery>0?2.45:.7))
  if(lock)side=Math.sign(side)*Math.max(0,Math.abs(side)-h*(Math.abs(f)<3?5:1.6))
  if(lock)f=Math.sign(f)*Math.max(0,Math.abs(f)-h*6.5)
- forward=Math.min(36,Math.max(-10,f))
+ forward=Math.min(max,Math.max(-10,f))
  const dx=h*(Math.cos(angle)*side-Math.sin(angle)*forward),dz=h*(-Math.sin(angle)*side-Math.cos(angle)*forward)
  const hit=move(dx,dz,angle,angle-da)
  if(hit!==true){
@@ -30,11 +32,11 @@ function chassis(){
  const vx=dx/h,vz=dz/h
  const approach=Math.max(0,-(nx*vx+nz*vz+lever*spin))
  if(approach>impact){impact=approach;contact=hit}
- const restitution=approach>2?.12+.075*Math.min(1,approach/17):0
+ const restitution=approach>2?.155+.085*Math.min(1,approach/17):0
  const impulse=(1+restitution)*approach/(1+lever*lever/inertia)
  // Side friction removes a bounded amount of speed, leaving a glancing hit free to slide.
  const along=vx*nz-vz*nx
- const friction=Math.sign(along)*Math.min(Math.abs(along),impulse*.24)
+ const friction=Math.sign(along)*Math.min(Math.abs(along),impulse*.17)
  const tx=vx+impulse*nx-friction*nz,tz=vz+impulse*nz+friction*nx
  forward=-Math.sin(angle)*tx-Math.cos(angle)*tz
  side=Math.cos(angle)*tx-Math.sin(angle)*tz
@@ -57,14 +59,14 @@ function tireFX(T,scene){
  let dust=Array.from({length:42},()=>{let m=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,transparent:true}));scene.add(m);m.visible=false;return m})
  let cursor=0,k=0,last=[],dummy=new T.Object3D()
  function contact(car){
- let m=new T.Mesh(new T.PlaneGeometry(3.35,6.45),new T.MeshBasicMaterial({map,color:0x060811,transparent:true,opacity:.88,depthWrite:false}))
+ let m=new T.Mesh(new T.PlaneGeometry(car.userData.bounds.width*3.5,car.userData.bounds.length*2.83),new T.MeshBasicMaterial({map,color:0x060811,transparent:true,opacity:.88,depthWrite:false}))
  m.rotation.x=-Math.PI/2;m.position.y=-.012;car.add(m)}
  function draw(dt,car,strength,winter){
  for(let m of dust)if(m.visible){m.position.y+=dt*.62;m.material.opacity-=dt*.34;m.scale.addScalar(dt*1.35);m.visible=m.material.opacity>0}
  if(!car||strength<.1){last=[];return}
  let a=car.rotation.y
  for(let i=0;i<2;i++){
- let p=new T.Vector3(i?-.79:.79,0,1.46).applyAxisAngle(new T.Vector3(0,1,0),a).add(car.position)
+ let p=new T.Vector3(i?-.79:.79,0,car.userData.wheels[1].pivot.position.z).applyAxisAngle(new T.Vector3(0,1,0),a).add(car.position)
  p.y=.022
  let old=last[i],len=old?p.distanceTo(old):0
  if(old&&len<.1)continue
@@ -76,5 +78,3 @@ function tireFX(T,scene){
  }}
  return {draw,contact,clear(){last=[];cursor=tracks.count=0}}
 }
-
-

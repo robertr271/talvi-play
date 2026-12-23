@@ -4,7 +4,7 @@ async function imported(T,index){
  if(!response.ok)throw Error('Missing car '+index)
  const data=await response.arrayBuffer(),header=new DataView(data),group=new T.Group()
  const mats=[
-  new T.MeshPhysicalMaterial({color:[0x008556,0xc80e12,0xe7e5df,0x444c57,0xeaecea][index],metalness:.52,roughness:.22,clearcoat:1,clearcoatRoughness:.11}),
+  new T.MeshPhysicalMaterial({color:[0x008556,0xc80e12,0xe7e5df,0x444c57,0xeaecea,0x748e9e,0x2d61b6,0xcacdd3,0x197cbd][index],metalness:.52,roughness:.22,clearcoat:1,clearcoatRoughness:.11}),
   new T.MeshPhysicalMaterial({color:0x101b23,metalness:.52,roughness:.09,clearcoat:1}),
   new T.MeshStandardMaterial({color:0xa9b1b8,metalness:.78,roughness:.23}),
   new T.MeshStandardMaterial({color:0x15161a,roughness:.65}),
@@ -34,7 +34,7 @@ async function imported(T,index){
   mats[i].side=T.DoubleSide
   const mesh=new T.Mesh(geo,mats[i]);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
  })
- group.name=['BMW 335i','Ferrari 458 Italia','Porsche GT3 RSR','Mercedes AMG GLS','Porsche Mission E'][index]
- rigWheels(T,group,index)
+ group.name=names[index]
+ if(index<5)rigWheels(T,group,index);else extraRig(T,group,index)
  return group
 }
